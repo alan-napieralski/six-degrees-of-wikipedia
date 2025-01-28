@@ -30,8 +30,8 @@ def split_insert_statements(input_file, output_dir, max_lines=1000):
 
 
 # Specify the input file and output directory
-input_file = "page_link_data.sql"
-output_dir = "./split_files"
+input_file = "data/enwiki-latest-categorylinks.sql"
+output_dir = "data/split_files_category"
 
 # Call the function to split the file
 split_insert_statements(input_file, output_dir)

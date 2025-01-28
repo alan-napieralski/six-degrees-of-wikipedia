@@ -1,5 +1,8 @@
-def print_first_n_lines(file_path, n=100):
-    with open(file_path, "r") as file:
+import sys
+
+
+def print_first_n_lines(file_path, n):
+    with open(file_path, "r", encoding="utf-8", errors="ignore") as file:
         for i, line in enumerate(file):
             if i >= n:
                 break
@@ -7,6 +10,11 @@ def print_first_n_lines(file_path, n=100):
             print(line.strip())
 
 
+file_path = sys.argv[1]
+line_limit = int(sys.argv[2])
+
+if (len(sys.argv) != 3):  # script name and two arguments
+    print("This program takes in two arguments: filepath, number of lines to print out")
+
 # Example usage
-file_path = "enwiki-latest-pages-articles-multistream.xml"
-print_first_n_lines(file_path, n=100)
+print_first_n_lines(file_path, line_limit)
