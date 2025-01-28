@@ -1,3 +1,6 @@
+from queue import Queue
+
+
 class Graph:
     def __init__(self):
         # Dictionary to store the graph as an adjacency list
@@ -45,42 +48,52 @@ class Graph:
             print(f"Node {node_id} does not exist.")
             return []
 
-    def bfs(self, start_node):
-        # Breadth-First Search (BFS)
-        if start_node not in self.graph:
-            print(f"Node {start_node} does not exist.")
+    def bfs(self, start_node, end_node):
+        if (start_node not in self.graph or end_node not in self.graph):
+            print("Start and/or End node do not exist")
             return
 
         visited = set()
-        queue = [start_node]
-        result = []
+        queue = Queue()
 
-        while queue:
-            current = queue.pop(0)
-            if current not in visited:
-                visited.add(current)
-                result.append(current)
-                neighbors = [edge[0] for edge in self.graph[current]["edges"]]
-                queue.extend(neighbors)
+        queue.enqueue(start_node)
 
-        return result
+        while (queue.size() > 0):
+            v = queue.dequeue()
+            if (v not in visited):
+                visited.add(v)
+                for node in self.get_neighbors(v):
+                    queue.enqueue(node)
 
-    def dfs(self, start_node):
-        # Depth-First Search (DFS)
-        if start_node not in self.graph:
-            print(f"Node {start_node} does not exist.")
-            return
 
-        visited = set()
-        stack = [start_node]
-        result = []
+def main():
+    # Create a Graph instance
+    g = Graph()
 
-        while stack:
-            current = stack.pop()
-            if current not in visited:
-                visited.add(current)
-                result.append(current)
-                neighbors = [edge[0] for edge in self.graph[current]["edges"]]
-                stack.extend(neighbors)
+    g.add_node(1, "john")
+    g.add_node(2, "john")
+    g.add_node(3, "john")
+    g.add_node(0, "john")
+    g.add_node(4, "john")
+    # Add edges to the graph
+    g.add_edge(0, 1)
+    g.add_edge(0, 2)
+    g.add_edge(1, 3)
+    g.add_edge(1, 4)
+    g.add_edge(2, 4)
 
-        return result
+    # Test BFS from node 0 to node 4
+    print("Testing BFS from node 0 to node 4:")
+    g.bfs(0, 4)
+
+    # Test BFS from node 3 to node 0
+    print("\nTesting BFS from node 3 to node 0:")
+    g.bfs(3, 0)
+
+    # Test BFS with a non-existent end node
+    print("\nTesting BFS from node 0 to non-existent node 5:")
+    g.bfs(0, 5)
+
+
+if __name__ == "__main__":
+    main()
