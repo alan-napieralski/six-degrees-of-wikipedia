@@ -1,31 +1,60 @@
 # index multistream file format:  file-offset:page-id:page-title(:title-desc) -- optional
-import sys
 import argparse
 
 
 def searchNode(node_identifier, flag):
-    with open('data/page_indexes.txt', 'r') as file:
-        file_script = file.read()
+    with open('data/page_indexes.txt', 'rb') as file:
+        # binary search
+        low = 0
+        high = file.seek(0, 2)
 
-    for line in file_script.split('\n'):
-        page_data_arr = line.split(':')
+        while low <= high:
+            mid = (low + high) // 2
+            file.seek(mid)
 
-        if (flag):
-            page_name = page_data_arr[2]
-            if (page_name == node_identifier):
-                print(f'The ID of article: "{
-                      node_identifier}" is: {page_data_arr[1]}')
-                return page_data_arr[1]
-        else:
-            page_id = page_data_arr[1]
-            if (int(page_id) == node_identifier):
-                print("The title of the node is: " + page_data_arr[2])
-                return page_data_arr[2]
-            elif (int(page_id) > node_identifier):
-                print("ID of this page doesn't exist")
-                return
-            else:
-                continue
+            if mid > 0:
+                file.readline()
+
+            line = file.readline().decode().strip()
+            if not line:
+                print("The end of file has been reached")
+                break
+
+            parts = line.split(':')
+
+            # can't really do name binary search
+            if (not flag):
+                index = int(parts[1])
+                id = int(node_identifier)
+                if index == id:
+                    return line
+                elif index < id:
+                    low = mid + 1
+                else:
+                    high = mid - 1
+
+        return None
+
+    #
+    # for line in file_script.split('\n'):
+    #     page_data_arr = line.split(':')
+    #
+    #     if (flag):
+    #         page_name = page_data_arr[2]
+    #         if (page_name == node_identifier):
+    #             print(f'The ID of article: "{
+    #                   node_identifier}" is: {page_data_arr[1]}')
+    #             return page_data_arr[1]
+    #     else:
+    #         page_id = page_data_arr[1]
+    #         if (int(page_id) == int(node_identifier)):
+    #             print("The title of the node is: " + page_data_arr[2])
+    #             return page_data_arr[2]
+    #         elif (int(page_id) > int(node_identifier)):
+    #             print("ID of this page doesn't exist")
+    #             return
+    #         else:
+    #             continue
 
 
 if __name__ == "__main__":
@@ -37,7 +66,5 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
 
-    if (len(sys.argv) != 2):  # script name and an argument
-        print("This program takes in exactly one argument")
-
-    searchNode(args.id, args.name)
+    line = searchNode(args.id, args.name)
+    print(line)

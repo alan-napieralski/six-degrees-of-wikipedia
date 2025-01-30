@@ -6,12 +6,12 @@ class Graph:
         # Dictionary to store the graph as an adjacency list
         self.graph = {}
 
-    def add_node(self, node_id, node_name):
+    def add_node(self, node_name):
         # Add a new node with its name to the graph
-        if node_id not in self.graph:
-            self.graph[node_id] = {"name": node_name, "edges": []}
+        if node_name not in self.graph:
+            self.graph[node_name] = {"id": None, "edges": []}
         else:
-            print(f"Node {node_id} already exists.")
+            print(f"Node '{node_name}' already exists.")
 
     def add_edge(self, pl_from, pl_target_id):
         # Add an edge from one node to another
@@ -65,35 +65,4 @@ class Graph:
                 for node in self.get_neighbors(v):
                     queue.enqueue(node)
 
-
-def main():
-    # Create a Graph instance
-    g = Graph()
-
-    g.add_node(1, "john")
-    g.add_node(2, "john")
-    g.add_node(3, "john")
-    g.add_node(0, "john")
-    g.add_node(4, "john")
-    # Add edges to the graph
-    g.add_edge(0, 1)
-    g.add_edge(0, 2)
-    g.add_edge(1, 3)
-    g.add_edge(1, 4)
-    g.add_edge(2, 4)
-
-    # Test BFS from node 0 to node 4
-    print("Testing BFS from node 0 to node 4:")
-    g.bfs(0, 4)
-
-    # Test BFS from node 3 to node 0
-    print("\nTesting BFS from node 3 to node 0:")
-    g.bfs(3, 0)
-
-    # Test BFS with a non-existent end node
-    print("\nTesting BFS from node 0 to non-existent node 5:")
-    g.bfs(0, 5)
-
-
-if __name__ == "__main__":
-    main()
+        return queue
