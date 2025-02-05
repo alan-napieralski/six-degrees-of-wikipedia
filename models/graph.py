@@ -1,4 +1,4 @@
-from queue import Queue
+from models.queue import Queue
 
 
 class Graph:
@@ -13,23 +13,31 @@ class Graph:
         else:
             print(f"Node '{node_name}' already exists.")
 
-    def add_edge(self, pl_from, pl_target_id):
+    def add_edge(self, pl_from, edge):
         # Add an edge from one node to another
-        if pl_from not in self.graph or pl_target_id not in self.graph:
+        if pl_from not in self.graph or edge not in self.graph:
             print("Both nodes must exist to create an edge.")
             return
-        self.graph[pl_from]["edges"].append((pl_target_id))
+        self.graph[pl_from]["edges"].append((edge))
 
-    def remove_node(self, node_id):
+    def add_edges(self, pl_from, edges):
+        # Add an edge from one node to another
+        if pl_from not in self.graph:
+            print("Both nodes must exist to create an edge.")
+            return
+
+        self.graph[pl_from]["edges"] = edges
+
+    def remove_node(self, node_name):
         # Remove a node and all edges connected to it
-        if node_id in self.graph:
+        if node_name in self.graph:
             # Remove all edges to the node
             for node in self.graph:
-                self.remove_edge(node, node_id)
+                self.remove_edge(node, node_name)
             # Remove the node itself
-            del self.graph[node_id]
+            del self.graph[node_name]
         else:
-            print(f"Node {node_id} does not exist.")
+            print(f"Node {node_name} does not exist.")
 
     def remove_edge(self, pl_from, pl_to):
         # Remove a specific edge
@@ -40,12 +48,12 @@ class Graph:
         else:
             print(f"Node {pl_from} does not exist.")
 
-    def get_neighbors(self, node_id):
+    def get_neighbors(self, node_name):
         # Get the neighbors of a given node
-        if node_id in self.graph:
-            return self.graph[node_id]["edges"]
+        if node_name in self.graph:
+            return self.graph[node_name]["edges"]
         else:
-            print(f"Node {node_id} does not exist.")
+            print(f"Node {node_name} does not exist.")
             return []
 
     def bfs(self, start_node, end_node):

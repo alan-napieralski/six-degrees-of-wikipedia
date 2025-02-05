@@ -1,60 +1,58 @@
 # Get the absolute path of folderA and add it to sys.path
-import time
-import os
-import sys
 import wikipedia
 
-sys.path.append(os.path.expanduser("~/Developer/TYP/models"))
+from models.graph import Graph
+from models.queue import Queue
 
-import graph
-
-G = graph.Graph()
+graph = Graph()
 
 
-def get_fastest_route(start_article, end_article):
-    G.add_node(start_article)
+def get_links(parent):
+    try:
+        return wikipedia.WikipediaPage(parent).links
+    except wikipedia.exceptions.PageError:
+        return None
+    except wikipedia.exceptions.DisambiguationError as e:
+        print(f"Disambiguation page: {
+              parent}. Picking first option: {e.options[0]}")
+        return e.options  # Use first option
 
-    route = [start_article]
-    current = start_article
-    found = False
+
+def get_fastest_route(start_article, end_article, degree):
+    graph.add_node(start_article)
+
+    queue = Queue()
     visited = set()
 
-    while not found:
-        links = []
-        try:
-            links = wikipedia.WikipediaPage(current).links
-        except wikipedia.exceptions.PageError:
-            print(f"Page '{current}' not found.")
+    queue.enqueue(start_article)
+
+    while (queue.size() > 0):
+        current_node = queue.dequeue()
+
+        if current_node in visited:
+            continue
+
+        visited.add(current_node)
+
+        links = get_links(current_node)
+
+        if links is None:
+            print(f"Error: Page '{current_node}' not found.")
             return
-        except wikipedia.exceptions.DisambiguationError as e:
-            print(f"Disambiguation page: {
-                  current}. Picking first option: {e.options[0]}")
-            links = e.options  # Use first option
 
         for link in links:
-            print(f"Current link: {link}")
             if link in visited:
                 continue
 
             if link == end_article:
                 print('Success! Route found.')
-                route.append(link)
-                return route  # Exit when found
+                queue.print_queue_as_route()
+                return queue
 
-            G.add_node(link)
-            G.add_edge(current, link)
-            visited.add(link)
+            queue.enqueue(link)
 
-        if not links:
-            print("No further links found, stopping search.")
-            return
-
-        current = links[0]  # Move to the first found link
-        route.append(current)
-        time.sleep(0.5)  # Prevent excessive Wikipedia requests
-
-    return route
+        print("no route found")
+        return None
 
 
-result = get_fastest_route("An American in Paris", "George Gershwin")
-print("Route:", result)
+result = get_fastest_route("An American in Paris", "Charles Hambitzer", 4)

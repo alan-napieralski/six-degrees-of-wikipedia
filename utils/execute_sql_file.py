@@ -2,6 +2,8 @@ import mysql.connector
 
 
 def execute_sql_file(mysql_config, sql_file_path):
+    connection = None
+    cursor = None
     try:
         # Connect to the MySQL server
         connection = mysql.connector.connect(
