@@ -20,7 +20,7 @@ class Graph:
             return
         self.graph[pl_from]["edges"].append((edge))
 
-    def add_edges(self, pl_from, edges):
+    def set_edges(self, pl_from, edges):
         # Add an edge from one node to another
         if pl_from not in self.graph:
             print("Both nodes must exist to create an edge.")

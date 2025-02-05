@@ -20,6 +20,12 @@ class Queue:
     def size(self):
         return len(self.queue)
 
+    def indexOf(self, item):
+        return self.queue.index(item)
+
+    def index(self, idx):
+        return self.queue.index(idx)
+
     def print_queue_as_route(self):
         for index, item in enumerate(self.queue):
             print(item)
