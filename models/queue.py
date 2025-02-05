@@ -21,14 +21,18 @@ class Queue:
         return len(self.queue)
 
     def indexOf(self, item):
-        return self.queue.index(item)
+        # Search for the item (only page part of tuple) in queue and return its index
+        for i, (page, _) in enumerate(self.queue):
+            if page == item:
+                return i
+        return -1
 
     def index(self, idx):
-        return self.queue.index(idx)
+        # Returns the tuple at index idx (returns page, path)
+        return self.queue[idx]
 
     def print_queue_as_route(self):
-        for index, item in enumerate(self.queue):
-            print(item)
-            if index != len(self.queue) - 1:  # last item in the queue
-                print(" -> ")
+        # Extract paths from each tuple and print as a route
+        routes = [" -> ".join(path) for _, path in self.queue]
+        print(" -> ".join(routes))
         print()

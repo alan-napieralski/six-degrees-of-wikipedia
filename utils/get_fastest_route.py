@@ -18,15 +18,14 @@ def get_links(parent):
         return e.options  # Use first option
 
 
-def add_route_to_graph(q):
-    for idx in range(q.size() - 1):
-        node = q.index(idx)
-        print("Is supposed to be a node" + node)
-        edge = q.index(idx + 1)
-        print("Is supposed to be an edge" + edge)
+def add_route_to_graph(path):
+    for index in range(len(path)):
+        if index >= len(path) - 1:
+            break
 
-        g.add_node(node)
-        g.add_edge(node, edge)
+        g.add_node(path[index])
+        g.add_node(path[index + 1])
+        g.add_edge(path[index], path[index + 1])
 
 
 def get_fastest_route(start_article, end_article, degree):
@@ -34,36 +33,38 @@ def get_fastest_route(start_article, end_article, degree):
     visited = set()
     depth = 0
 
-    g.add_node(start_article)
-    q.enqueue(start_article)
+    q.enqueue((start_article, [start_article]))
 
     while (q.size() > 0 and depth <= degree):
         level_size = q.size()
 
         for _ in range(level_size):
+            current_node, path = q.dequeue()
 
-            current_node = q.dequeue()
             print(f"Exploring: {current_node} at degree: {depth}")
+
+            if current_node in visited:
+                continue
+
+            visited.add(current_node)
 
             links = get_links(current_node)
             if links is None:
                 print(f"Error: Page '{current_node}' not found.")
                 return
 
-            if current_node in visited:
-                continue
-
             for link in links:
                 if link in visited:
                     continue
 
-                if link == end_article:
-                    print('Success! Route found.')
-                    q.print_queue_as_route()
-                    add_route_to_graph(q)
-                    return q
+                new_path = path + [link]
 
-                q.enqueue(link)
+                if link == end_article:
+                    print('Success! Route found.', " --> ".join(new_path))
+                    add_route_to_graph(new_path)
+                    return new_path
+
+                q.enqueue((link, new_path))
                 visited.add(current_node)
 
         depth += 1
@@ -72,4 +73,4 @@ def get_fastest_route(start_article, end_article, degree):
     return None
 
 
-result = get_fastest_route("An American in Paris", "Music Genre", 4)
+result = get_fastest_route("An American in Paris", "'S Wonderful!", 4)
