@@ -1,5 +1,17 @@
 from models.queue import Queue
 
+import pickle
+
+import os
+
+folder_path = os.path.abspath('../output_data')
+
+if not os.path.exists(folder_path):
+    print(f"Creating folder: {folder_path}")  # Debugging print
+    os.makedirs(folder_path)
+else:
+    print(f"Folder already exists: {folder_path}")
+
 
 class Graph:
     def __init__(self):
@@ -74,3 +86,48 @@ class Graph:
                     queue.enqueue(node)
 
         return queue
+
+    def graph_to_adjacency_matrix(self):
+        nodes = list(self.graph.keys())
+        size = len(nodes)
+
+        # crate a mapping from node to index
+        node_index = {node: i for i, node in enumerate(nodes)}
+
+        matrix = [[0] * size for _ in range(size)]
+
+        for node, edges_dict in self.graph.items():
+            x_idx = node_index.get(node)
+
+            if x_idx is None:
+                continue
+
+            for edge in edges_dict['edges']:
+                y_idx = node_index.get(edge)
+                if y_idx is not None:
+                    matrix[x_idx][y_idx] = 1
+
+        self.serialise_graph(nodes, matrix)
+        return matrix
+
+    def print_matrix(self, matrix):
+        print('')
+        print('Adjacency Matrix:')
+        for row in matrix:
+            print(row)
+
+    def serialise_graph(self, key_list, matrix):
+        file_path = os.path.join(folder_path, "graph_data.pkl")
+        print(f"Saving graph to: {file_path}")  # Debug print
+
+        try:
+            with open(file_path, 'wb') as f:
+                pickle.dump((key_list, matrix), f)
+            print("Graph serialized successfully!")  # Debug print
+        except Exception as e:
+            print(f"Error writing file: {e}")  # Catch fil
+
+    def deserialise_graph(self):
+        with open(f'{folder_path}/graph_data.pkl', 'rb') as f:
+            key_list, matrix = pickle.load(f)
+        return key_list, matrix
