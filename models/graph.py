@@ -4,7 +4,7 @@ import pickle
 
 import os
 
-folder_path = os.path.abspath('../output_data')
+folder_path = ('output_data/')
 
 if not os.path.exists(folder_path):
     print(f"Creating folder: {folder_path}")  # Debugging print
@@ -108,6 +108,10 @@ class Graph:
                     matrix[x_idx][y_idx] = 1
 
         self.serialise_graph(nodes, matrix)
+        key_list, dmatrix = self.deserialise_graph('graph_data_1.pkl')
+
+        self.print_matrix(dmatrix)
+        print(f'Key list: {key_list}')
         return matrix
 
     def print_matrix(self, matrix):
@@ -117,17 +121,21 @@ class Graph:
             print(row)
 
     def serialise_graph(self, key_list, matrix):
-        file_path = os.path.join(folder_path, "graph_data.pkl")
-        print(f"Saving graph to: {file_path}")  # Debug print
 
+        num_files = len([f for f in os.listdir(folder_path)
+                        if os.path.isfile(os.path.join(folder_path, f))])
+
+        file_path = os.path.join(folder_path, f"graph_data_{num_files}.pkl")
+        print(f"Saving graph to: {file_path}")
         try:
             with open(file_path, 'wb') as f:
                 pickle.dump((key_list, matrix), f)
             print("Graph serialized successfully!")  # Debug print
         except Exception as e:
-            print(f"Error writing file: {e}")  # Catch fil
+            print(f"Error writing file: {e}")
 
-    def deserialise_graph(self):
-        with open(f'{folder_path}/graph_data.pkl', 'rb') as f:
+    def deserialise_graph(self, file_name):
+        print('Deserialising...')
+        with open(f'{folder_path}{file_name}', 'rb') as f:
             key_list, matrix = pickle.load(f)
         return key_list, matrix
