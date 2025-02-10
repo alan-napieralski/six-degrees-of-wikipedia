@@ -1,4 +1,5 @@
 import wikipedia
+import re
 import time
 import subprocess
 import json
@@ -6,10 +7,17 @@ import json
 from models.graph import Graph
 from models.queue import Queue
 
+from pymongo import MongoClient
 
 g = Graph()
 
 # the limit of the api is said to be 200 requests per minute
+
+client = MongoClient("mongodb://localhost:27017/")
+db = client["afwiki"]
+collection = db["pages"]
+
+times = []
 
 
 def old_get_links(parent):
@@ -47,6 +55,45 @@ def get_links(parent):
     return links
 
 
+def get_afrikaans_links(title):
+
+    start_time = time.time()
+    article = collection.find_one(
+        {"title": re.compile(f"^{title}$", re.IGNORECASE)})
+    links = []
+
+    if not article:
+        return
+
+    for section in article.get("sections", []):
+        for paragraph in section.get("paragraphs", []):
+            for sentence in paragraph.get("sentences", []):
+                for link in sentence.get("links", []):
+                    if link.get("type") == "internal":
+                        links.append(link.get("page"))
+
+    end_time = time.time() - start_time
+
+    efficiency_test(end_time * 1000)  # convert to ms
+    return capitalise_list(links)
+
+
+def efficiency_test(tm):
+    times.append(tm)
+
+
+def average(nums):
+    if (len(nums) == 0):
+        return 0
+    return sum(nums) / len(nums)
+
+
+def capitalise_list(arr):
+    space_split_word_arr = map(lambda text: ' '.join(
+        [word.capitalize() for word in text.split()]), arr)
+    return map(lambda text: '-'.join([word.capitalize() for word in text.split('-')]), space_split_word_arr)
+
+
 def add_path_to_graph(path):
     for index in range(len(path)):
         if index >= len(path) - 1:
@@ -63,9 +110,11 @@ def add_path_to_graph(path):
 def get_fastest_route(start_article, end_article, degree):
     q = Queue()
     visited = set()
-    depth = 0
+    depth = 1
 
     q.enqueue((start_article, [start_article]))
+
+    ignored_pages = []
 
     while (q.size() > 0 and depth <= degree):
         level_size = q.size()
@@ -80,10 +129,11 @@ def get_fastest_route(start_article, end_article, degree):
 
             visited.add(current_node)
 
-            links = get_links(current_node)
+            links = get_afrikaans_links(current_node)
             if links is None:
                 print(f"Error: Page '{current_node}' not found.")
-                return
+                ignored_pages.append(current_node)
+                continue
 
             for link in links:
                 if link in visited:
@@ -92,7 +142,11 @@ def get_fastest_route(start_article, end_article, degree):
                 new_path = path + [link]
 
                 if link == end_article:
+                    print('')
                     print('Success! Route found.', " --> ".join(new_path))
+                    print(f'Number of ignored articles: {ignored_pages}')
+                    print(f'Average time for the links retrieval per page: {
+                          average(times)} ms')
                     add_path_to_graph(new_path)
                     return new_path
 
@@ -106,4 +160,4 @@ def get_fastest_route(start_article, end_article, degree):
     return None
 
 
-result = get_fastest_route("An American in Paris", "Joseph Brody", 4)
+result = get_fastest_route("Mnqaba", "Volksrepubliek China", 4)
