@@ -1,3 +1,4 @@
+from os.path import basename
 from models.queue import Queue
 
 import pickle
@@ -87,7 +88,7 @@ class Graph:
 
         return queue
 
-    def graph_to_adjacency_matrix(self):
+    def graph_to_adjacency_matrix(self, graph_number):
         nodes = list(self.graph.keys())
         size = len(nodes)
 
@@ -108,17 +109,67 @@ class Graph:
                     matrix[x_idx][y_idx] = 1
 
         self.serialise_graph(nodes, matrix)
-        key_list, dmatrix = self.deserialise_graph('graph_data_1.pkl')
+        key_list, dmatrix = self.deserialise_graph(
+            f'graph_data_{graph_number}.pkl')
 
         self.print_matrix(dmatrix)
         print(f'Key list: {key_list}')
         return matrix
+
+    def build_graph(self, key_list, matrix):
+        new_graph = Graph()
+
+        for key in key_list:
+            new_graph.add_node(key)
+
+        for i in range(len(key_list)):
+            for j in range(len(key_list)):
+                if matrix[i][j] != 0:
+                    new_graph.add_edge(key_list[i], key_list[j])
+
+        return new_graph
 
     def print_matrix(self, matrix):
         print('')
         print('Adjacency Matrix:')
         for row in matrix:
             print(row)
+
+    def fetch_all_matrixes(self):
+        base_name = "graph_data_"
+        extension = '.pkl'
+
+        error = None
+        count = 1
+
+        graph_list = []
+        while not error:
+            try:
+                graph_tuple = self.deserialise_graph(
+                    base_name + str(count) + extension)
+
+                graph_list.append(graph_tuple)
+
+            except FileNotFoundError:
+                error = True
+
+            except Exception as e:
+                print('Error trying to deserialise the file.')
+                print('')
+                print(f'Error Message: {e}')
+                return
+
+        return graph_list
+
+    def connect_matrixes(self):
+        matrixes = self.fetch_all_matrixes()  # list of tuples
+
+        if matrixes is None:
+            print('Error: Failed to connect the matrixes')
+            return
+
+        for matrix_tuple in matrixes:
+            key_list, matrix = matrix_tuple
 
     def serialise_graph(self, key_list, matrix):
 

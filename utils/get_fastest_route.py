@@ -11,6 +11,7 @@ from pymongo import MongoClient
 
 g = Graph()
 
+wikipedia.set_lang('af')
 # the limit of the api is said to be 200 requests per minute
 
 client = MongoClient("mongodb://localhost:27017/")
@@ -56,14 +57,17 @@ def get_links(parent):
 
 
 def get_afrikaans_links(title):
-
     start_time = time.time()
     article = collection.find_one(
         {"title": re.compile(f"^{title}$", re.IGNORECASE)})
     links = []
 
+    # first fail in finding the page
     if not article:
-        return
+        print('Warning: Trying to get the alternative links from the API')
+        links = old_get_links(title)
+        print('Success!')
+        return links
 
     for section in article.get("sections", []):
         for paragraph in section.get("paragraphs", []):
@@ -103,14 +107,19 @@ def add_path_to_graph(path):
         g.add_node(path[index + 1])
         g.add_edge(path[index], path[index + 1])
 
-    matrix = g.graph_to_adjacency_matrix()
-    g.print_matrix(matrix)
+    # matrix = g.graph_to_adjacency_matrix()
+    # g.print_matrix(matrix)
+
+
+def get_random_article():
+    return wikipedia.random(1)
 
 
 def get_fastest_route(start_article, end_article, degree):
     q = Queue()
     visited = set()
     depth = 1
+    pages_traversed = 0  # data analysis
 
     q.enqueue((start_article, [start_article]))
 
@@ -144,7 +153,9 @@ def get_fastest_route(start_article, end_article, degree):
                 if link == end_article:
                     print('')
                     print('Success! Route found.', " --> ".join(new_path))
-                    print(f'Number of ignored articles: {ignored_pages}')
+                    print('')
+                    print(f'Number of ignored articles: {len(ignored_pages)}')
+                    print(f'Number of traversed pages {pages_traversed}')
                     print(f'Average time for the links retrieval per page: {
                           average(times)} ms')
                     add_path_to_graph(new_path)
@@ -154,10 +165,12 @@ def get_fastest_route(start_article, end_article, degree):
                     q.enqueue((link, new_path))
                 visited.add(current_node)
 
+                pages_traversed += 1
+
         depth += 1
 
     print("No route found within the specified degree")
     return None
 
 
-result = get_fastest_route("Mnqaba", "Volksrepubliek China", 4)
+result = get_fastest_route(get_random_article(), get_random_article(), 5)
