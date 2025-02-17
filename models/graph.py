@@ -1,4 +1,4 @@
-from os.path import basename
+from typing import Any, List
 from models.queue import Queue
 
 import pickle
@@ -12,6 +12,10 @@ if not os.path.exists(folder_path):
     os.makedirs(folder_path)
 else:
     print(f"Folder already exists: {folder_path}")
+
+
+def find_by_value(dictionary: dict[Any, Any], value):
+    return next((key for key, v in dictionary.items() if v == value), None)
 
 
 class Graph:
@@ -61,34 +65,8 @@ class Graph:
         else:
             print(f"Node {pl_from} does not exist.")
 
-    def get_neighbors(self, node_name):
-        # Get the neighbors of a given node
-        if node_name in self.graph:
-            return self.graph[node_name]["edges"]
-        else:
-            print(f"Node {node_name} does not exist.")
-            return []
-
-    def bfs(self, start_node, end_node):
-        if (start_node not in self.graph or end_node not in self.graph):
-            print("Start and/or End node do not exist")
-            return
-
-        visited = set()
-        queue = Queue()
-
-        queue.enqueue(start_node)
-
-        while (queue.size() > 0):
-            v = queue.dequeue()
-            if (v not in visited):
-                visited.add(v)
-                for node in self.get_neighbors(v):
-                    queue.enqueue(node)
-
-        return queue
-
-    def graph_to_adjacency_matrix(self, graph_number):
+    def graph_to_adjacency_matrix(self):
+        graph_number = len(os.listdir(folder_path))
         nodes = list(self.graph.keys())
         size = len(nodes)
 
@@ -114,6 +92,7 @@ class Graph:
 
         self.print_matrix(dmatrix)
         print(f'Key list: {key_list}')
+
         return matrix
 
     def build_graph(self, key_list, matrix):
@@ -129,50 +108,8 @@ class Graph:
 
         return new_graph
 
-    def print_matrix(self, matrix):
-        print('')
-        print('Adjacency Matrix:')
-        for row in matrix:
-            print(row)
-
-    def fetch_all_matrixes(self):
-        base_name = "graph_data_"
-        extension = '.pkl'
-
-        error = None
-        count = 1
-
-        graph_list = []
-        while not error:
-            try:
-                graph_tuple = self.deserialise_graph(
-                    base_name + str(count) + extension)
-
-                graph_list.append(graph_tuple)
-
-            except FileNotFoundError:
-                error = True
-
-            except Exception as e:
-                print('Error trying to deserialise the file.')
-                print('')
-                print(f'Error Message: {e}')
-                return
-
-        return graph_list
-
-    def connect_matrixes(self):
-        matrixes = self.fetch_all_matrixes()  # list of tuples
-
-        if matrixes is None:
-            print('Error: Failed to connect the matrixes')
-            return
-
-        for matrix_tuple in matrixes:
-            key_list, matrix = matrix_tuple
 
     def serialise_graph(self, key_list, matrix):
-
         num_files = len([f for f in os.listdir(folder_path)
                         if os.path.isfile(os.path.join(folder_path, f))])
 

@@ -21,6 +21,27 @@ collection = db["pages"]
 times = []
 
 
+def does_article_exist(title: str) -> bool:
+    article = None
+    try:
+        article = wikipedia.page(title)
+        print(f"The article named: {title} exists in our record")
+
+    except wikipedia.exceptions.DisambiguationError as e:
+        print(f"Disambiguation page: {
+              title}. Picking first option: {e.options[0]}")
+        article = e.options
+
+    except Exception:
+        print(f"The article {title} does not exist in our record!")
+        return False
+
+    if article is None:
+        return False
+
+    return True
+
+
 def old_get_links(parent):
     links = []
     try:
@@ -30,7 +51,7 @@ def old_get_links(parent):
     except wikipedia.exceptions.DisambiguationError as e:
         print(f"Disambiguation page: {
               parent}. Picking first option: {e.options[0]}")
-        links = e.options  # Use first option
+        links = e.options
 
     return links
 
@@ -107,8 +128,12 @@ def add_path_to_graph(path):
         g.add_node(path[index + 1])
         g.add_edge(path[index], path[index + 1])
 
-    # matrix = g.graph_to_adjacency_matrix()
-    # g.print_matrix(matrix)
+    g.graph_to_adjacency_matrix()
+    g.connect_matrixes()
+
+
+def generate_matrixes():
+    g.fetch_all_matrixes()
 
 
 def get_random_article():
@@ -116,6 +141,10 @@ def get_random_article():
 
 
 def get_fastest_route(start_article, end_article, degree):
+    if not does_article_exist(start_article) or not does_article_exist(end_article):
+        print('Error: Some of the provided articles do not exist')
+        return
+
     q = Queue()
     visited = set()
     depth = 1
@@ -159,6 +188,8 @@ def get_fastest_route(start_article, end_article, degree):
                     print(f'Average time for the links retrieval per page: {
                           average(times)} ms')
                     add_path_to_graph(new_path)
+                    generate_matrixes()
+
                     return new_path
 
                 if link is not None:
@@ -173,4 +204,4 @@ def get_fastest_route(start_article, end_article, degree):
     return None
 
 
-result = get_fastest_route(get_random_article(), get_random_article(), 5)
+result = get_fastest_route("Romeinse Ryk", "Arseen", 5)
