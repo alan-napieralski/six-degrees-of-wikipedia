@@ -5,6 +5,7 @@ import wikipedia
 from models.graph import Graph
 from utils.get_fastest_route import add_path_to_graph, get_fastest_route
 from utils.matrix_manipulation import *
+from utils.csv_generator import append_path_to_csv
 
 
 def get_random_article() -> Union[str, None]:
@@ -17,7 +18,7 @@ def get_random_article() -> Union[str, None]:
 
 def run_test():
     start_article = "Engeland"
-    end_article = "Eurovision-sangfees"
+    end_article = "Verkiesing"
     degree = 6
 
     if start_article is None or end_article is None:
@@ -32,3 +33,4 @@ def run_test():
     graph = Graph()
     key_list, matrix = graph_to_adjacency_matrix(graph)
     serialise_graph(key_list, matrix)
+    append_path_to_csv([path])
