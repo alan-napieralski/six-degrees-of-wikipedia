@@ -1,129 +1,47 @@
-from typing import Any, List
-from models.queue import Queue
-
-import pickle
-
-import os
-
-folder_path = ('output_data/')
-
-if not os.path.exists(folder_path):
-    print(f"Creating folder: {folder_path}")  # Debugging print
-    os.makedirs(folder_path)
-else:
-    print(f"Folder already exists: {folder_path}")
+"""
+A Graph structure that has a python dictionary as a centre variable which represents the network, where:
+- key or node: string representation of the title of article
+- edge: another dictionary with id and edges
+    - id: None or int
+    - edges: a list of edges connected to the node 
+"""
 
 
-def find_by_value(dictionary: dict[Any, Any], value):
-    return next((key for key, v in dictionary.items() if v == value), None)
-
-
-class Graph:
+class Graph(dict):
     def __init__(self):
-        # Dictionary to store the graph as an adjacency list
-        self.graph = {}
+        super().__init__()
 
-    def add_node(self, node_name):
-        # Add a new node with its name to the graph
-        if node_name not in self.graph:
-            self.graph[node_name] = {"id": None, "edges": []}
+    def add_node(self, node_name: str):
+        if node_name not in self:
+            self[node_name] = {"id": None, "edges": []}
         else:
             print(f"Node '{node_name}' already exists.")
 
-    def add_edge(self, pl_from, edge):
-        # Add an edge from one node to another
-        if pl_from not in self.graph or edge not in self.graph:
-            print("Both nodes must exist to create an edge.")
-            return
-        self.graph[pl_from]["edges"].append((edge))
-
-    def set_edges(self, pl_from, edges):
-        # Add an edge from one node to another
-        if pl_from not in self.graph:
+    def add_edge(self, pl_from: str, edge: str):
+        if pl_from not in self or edge not in self:
             print("Both nodes must exist to create an edge.")
             return
 
-        self.graph[pl_from]["edges"] = edges
+        self[pl_from].setdefault("edges", []).append(edge)
 
-    def remove_node(self, node_name):
+    def remove_node(self, node_name: str):
         # Remove a node and all edges connected to it
-        if node_name in self.graph:
+        if node_name in self:
             # Remove all edges to the node
-            for node in self.graph:
+            for node in self:
                 self.remove_edge(node, node_name)
             # Remove the node itself
-            del self.graph[node_name]
+            del self[node_name]
         else:
             print(f"Node {node_name} does not exist.")
 
-    def remove_edge(self, pl_from, pl_to):
+    def remove_edge(self, pl_from: str, pl_to: str):
         # Remove a specific edge
-        if pl_from in self.graph:
-            self.graph[pl_from]["edges"] = [
-                edge for edge in self.graph[pl_from]["edges"] if edge[0] != pl_to
-            ]
-        else:
+        gh = self[pl_from]["edges"]
+        if gh is None:
             print(f"Node {pl_from} does not exist.")
+            return
 
-    def graph_to_adjacency_matrix(self):
-        graph_number = len(os.listdir(folder_path))
-        nodes = list(self.graph.keys())
-        size = len(nodes)
-
-        # crate a mapping from node to index
-        node_index = {node: i for i, node in enumerate(nodes)}
-
-        matrix = [[0] * size for _ in range(size)]
-
-        for node, edges_dict in self.graph.items():
-            x_idx = node_index.get(node)
-
-            if x_idx is None:
-                continue
-
-            for edge in edges_dict['edges']:
-                y_idx = node_index.get(edge)
-                if y_idx is not None:
-                    matrix[x_idx][y_idx] = 1
-
-        self.serialise_graph(nodes, matrix)
-        key_list, dmatrix = self.deserialise_graph(
-            f'graph_data_{graph_number}.pkl')
-
-        self.print_matrix(dmatrix)
-        print(f'Key list: {key_list}')
-
-        return matrix
-
-    def build_graph(self, key_list, matrix):
-        new_graph = Graph()
-
-        for key in key_list:
-            new_graph.add_node(key)
-
-        for i in range(len(key_list)):
-            for j in range(len(key_list)):
-                if matrix[i][j] != 0:
-                    new_graph.add_edge(key_list[i], key_list[j])
-
-        return new_graph
-
-
-    def serialise_graph(self, key_list, matrix):
-        num_files = len([f for f in os.listdir(folder_path)
-                        if os.path.isfile(os.path.join(folder_path, f))])
-
-        file_path = os.path.join(folder_path, f"graph_data_{num_files}.pkl")
-        print(f"Saving graph to: {file_path}")
-        try:
-            with open(file_path, 'wb') as f:
-                pickle.dump((key_list, matrix), f)
-            print("Graph serialized successfully!")  # Debug print
-        except Exception as e:
-            print(f"Error writing file: {e}")
-
-    def deserialise_graph(self, file_name):
-        print('Deserialising...')
-        with open(f'{folder_path}{file_name}', 'rb') as f:
-            key_list, matrix = pickle.load(f)
-        return key_list, matrix
+        self[pl_from]["edges"] = [
+            edge for edge in gh if edge[0] != pl_to
+        ]

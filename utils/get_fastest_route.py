@@ -1,3 +1,5 @@
+from typing import Union
+
 import wikipedia
 import re
 import time
@@ -8,6 +10,9 @@ from models.graph import Graph
 from models.queue import Queue
 
 from pymongo import MongoClient
+
+from utils.matrix_manipulation import graph_to_adjacency_matrix, serialise_graph
+
 
 g = Graph()
 
@@ -42,7 +47,7 @@ def does_article_exist(title: str) -> bool:
     return True
 
 
-def old_get_links(parent):
+def old_get_links(parent: str) -> Union[list, None]:
     links = []
     try:
         links = wikipedia.WikipediaPage(parent).links
@@ -56,7 +61,7 @@ def old_get_links(parent):
     return links
 
 
-def get_links(parent):
+def get_links(parent: str) -> Union[list, None]:
     result = subprocess.run(
         ["node", "wikilinks.js", parent],
         capture_output=True,
@@ -77,18 +82,21 @@ def get_links(parent):
     return links
 
 
-def get_afrikaans_links(title):
+def get_afrikaans_links(title: str) -> Union[list, None]:
     start_time = time.time()
-    article = collection.find_one(
-        {"title": re.compile(f"^{title}$", re.IGNORECASE)})
+    try:
+        article = collection.find_one(
+            {"title": re.compile(f"^{title}$", re.IGNORECASE)})
+    except re.PatternError:
+        article = collection.find_one({"title": title})
     links = []
 
     # first fail in finding the page
     if not article:
-        print('Warning: Trying to get the alternative links from the API')
-        links = old_get_links(title)
-        print('Success!')
-        return links
+        # print('Warning: Trying to get the alternative links from the API')
+        # links = old_get_links(title)
+        # print('Success!')
+        return None
 
     for section in article.get("sections", []):
         for paragraph in section.get("paragraphs", []):
@@ -116,10 +124,10 @@ def average(nums):
 def capitalise_list(arr):
     space_split_word_arr = map(lambda text: ' '.join(
         [word.capitalize() for word in text.split()]), arr)
-    return map(lambda text: '-'.join([word.capitalize() for word in text.split('-')]), space_split_word_arr)
+    return list(map(lambda text: '-'.join([word.capitalize() for word in text.split('-')]), space_split_word_arr))
 
 
-def add_path_to_graph(path):
+def add_path_to_graph(path: list):
     for index in range(len(path)):
         if index >= len(path) - 1:
             break
@@ -128,22 +136,13 @@ def add_path_to_graph(path):
         g.add_node(path[index + 1])
         g.add_edge(path[index], path[index + 1])
 
-    g.graph_to_adjacency_matrix()
-    g.connect_matrixes()
 
-
-def generate_matrixes():
-    g.fetch_all_matrixes()
-
-
-def get_random_article():
-    return wikipedia.random(1)
-
-
-def get_fastest_route(start_article, end_article, degree):
+def get_fastest_route(start_article: str, end_article: str, degree: int) -> list:
     if not does_article_exist(start_article) or not does_article_exist(end_article):
         print('Error: Some of the provided articles do not exist')
-        return
+        return []
+
+    print('')
 
     q = Queue()
     visited = set()
@@ -155,12 +154,11 @@ def get_fastest_route(start_article, end_article, degree):
     ignored_pages = []
 
     while (q.size() > 0 and depth <= degree):
-        level_size = q.size()
+        print(f"Exploring at degree: {depth}")
 
+        level_size = q.size()
         for _ in range(level_size):
             current_node, path = q.dequeue()
-
-            print(f"Exploring: {current_node} at degree: {depth}")
 
             if current_node in visited:
                 continue
@@ -169,7 +167,7 @@ def get_fastest_route(start_article, end_article, degree):
 
             links = get_afrikaans_links(current_node)
             if links is None:
-                print(f"Error: Page '{current_node}' not found.")
+                # print(f"Error: Page '{current_node}' not found.")
                 ignored_pages.append(current_node)
                 continue
 
@@ -187,8 +185,6 @@ def get_fastest_route(start_article, end_article, degree):
                     print(f'Number of traversed pages {pages_traversed}')
                     print(f'Average time for the links retrieval per page: {
                           average(times)} ms')
-                    add_path_to_graph(new_path)
-                    generate_matrixes()
 
                     return new_path
 
@@ -201,7 +197,9 @@ def get_fastest_route(start_article, end_article, degree):
         depth += 1
 
     print("No route found within the specified degree")
-    return None
+    print(f'Number of ignored articles: {len(ignored_pages)}')
+    print(f'Number of traversed pages {pages_traversed}')
+    print(f'Average time for the links retrieval per page: {
+          average(times)} ms')
 
-
-result = get_fastest_route("Romeinse Ryk", "Arseen", 5)
+    return []

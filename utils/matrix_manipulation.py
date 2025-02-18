@@ -1,15 +1,71 @@
+"""
+Library of matrix manipulation functions that involve adjacency matrixes, graphs, serialisation and other manipulation, caching and/or analysis of the data
+"""
+import os
+import pickle
+
+from typing import List, Tuple, Union
 from models.graph import Graph
-from models.queue import Queue
+
+Matrix = list[list[int]]
+
+folder_path = ('output_data/')
+
+if not os.path.exists(folder_path):
+    print(f"Creating folder: {folder_path}")  # Debugging print
+    os.makedirs(folder_path)
+else:
+    print(f"Folder already exists: {folder_path}")
 
 
-def print_matrix(matrix: list[list[int]]):
+def graph_to_adjacency_matrix(graph: dict) -> Tuple[list, Matrix]:
+    nodes = list(graph.keys())
+    size = len(nodes)
+
+    # crate a mapping from node to index
+    node_index = {node: i for i, node in enumerate(nodes)}
+
+    matrix = [[0] * size for _ in range(size)]
+
+    for node, edges_dict in graph.items():
+        x_idx = node_index.get(node)
+
+        if x_idx is None:
+            continue
+
+        for edge in edges_dict['edges']:
+            y_idx = node_index.get(edge)
+            if y_idx is not None:
+                matrix[x_idx][y_idx] = 1
+
+    print_matrix(matrix)
+
+    return nodes, matrix
+
+
+def build_graph(key_list: list, matrix: Matrix) -> dict:
+    new_graph = Graph()
+
+    for key in key_list:
+        new_graph.add_node(key)
+
+    for i in range(len(key_list)):
+        for j in range(len(key_list)):
+            if matrix[i][j] != 0:
+                new_graph.add_edge(key_list[i], key_list[j])
+
+    return new_graph
+
+
+def print_matrix(matrix: Matrix):
     print('')
     print('Adjacency Matrix:')
+    print('')
     for row in matrix:
         print(row)
 
 
-def fetch_all_matrixes():
+def fetch_all_matrixes() -> Union[list[Tuple], None]:
     base_name = "graph_data_"
     extension = '.pkl'
 
@@ -19,8 +75,8 @@ def fetch_all_matrixes():
     matrix_list = []
     while not error:
         try:
-            graph_tuple = Graph.deserialise_graph(
-                base_name + str(count) + extension)
+            file_name = base_name + str(count) + extension
+            graph_tuple = deserialise_graph(file_name)
 
             matrix_list.append(graph_tuple)
             count += 1
@@ -33,15 +89,36 @@ def fetch_all_matrixes():
             print('Error trying to deserialise the file.')
             print('')
             print(f'Error Message: {e}')
-            return
+            return None
 
     return matrix_list
 
 
-def connect_matrixes(self):
+def serialise_graph(key_list: list, matrix: Matrix):
+    num_files = len([f for f in os.listdir(folder_path)
+                    if os.path.isfile(os.path.join(folder_path, f))])
+
+    file_path = os.path.join(folder_path, f"graph_data_{num_files}.pkl")
+    print(f"Saving graph to: {file_path}")
+    try:
+        with open(file_path, 'wb') as f:
+            pickle.dump((key_list, matrix), f)
+        print("Graph serialized successfully!")  # Debug print
+    except Exception as e:
+        print(f"Error writing file: {e}")
+
+
+def deserialise_graph(file_name: str):
+    print('Deserialising...')
+    with open(f'{folder_path}{file_name}', 'rb') as f:
+        key_list, matrix = pickle.load(f)
+    return key_list, matrix
+
+
+def connect_matrixes() -> Tuple[Union[list, None], Union[Matrix, None]]:
     node_index = {}
     unified_key_list = []
-    matrix_tuples = self.fetch_all_matrixes()
+    matrix_tuples = fetch_all_matrixes()
     mapped_nodes: dict[str, List] = {}
 
     if matrix_tuples is None:
@@ -80,6 +157,6 @@ def connect_matrixes(self):
             if node_list is not None and to_title in node_list:
                 new_matrix[row_idx][el_idx] = 1
 
-    self.print_matrix(new_matrix)
+    print_matrix(new_matrix)
 
     return unified_key_list, new_matrix
