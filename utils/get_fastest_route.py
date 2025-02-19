@@ -1,32 +1,54 @@
 from typing import Union
 
+from itertools import product
 import wikipedia
 import re
 import time
-import subprocess
-import json
 
 from models.graph import Graph
 from models.queue import Queue
 
 from pymongo import MongoClient
 
-from utils.matrix_manipulation import graph_to_adjacency_matrix, serialise_graph
-
 
 g = Graph()
 
-wikipedia.set_lang('af')
+wikipedia.set_lang('en')
 # the limit of the api is said to be 200 requests per minute
 
 client = MongoClient("mongodb://localhost:27017/")
-db = client["afwiki"]
+db = client["enwiki"]
 collection = db["pages"]
 
 times = []
 
 
-def does_article_exist(title: str) -> bool:
+def generate_case_combinations(input_string):
+    def capitalize_combinations(word):
+        # Generate combinations of lowercase and uppercase for the first letter of a word
+        return [word[0].lower() + word[1:], word[0].upper() + word[1:]] if word else []
+
+    def process_word(word):
+        # For hyphen-separated words, generate combinations for each part
+        if '-' in word:
+            parts = word.split('-')
+            part_combinations = [
+                capitalize_combinations(part) for part in parts]
+            return ['-'.join(comb) for comb in product(*part_combinations)]
+        else:
+            return capitalize_combinations(word)
+
+    # Split the input string into words (by space)
+    words = input_string.split()
+    word_combinations = [process_word(word) for word in words]
+
+    # Generate all combinations of the words
+    result = [' '.join(comb) for comb in product(*word_combinations)]
+
+    return result
+
+
+def correct_article(title: str) -> Union[str, None]:
     article = None
     try:
         article = wikipedia.page(title)
@@ -36,15 +58,14 @@ def does_article_exist(title: str) -> bool:
         print(f"Disambiguation page: {
               title}. Picking first option: {e.options[0]}")
         article = e.options
-
     except Exception:
         print(f"The article {title} does not exist in our record!")
-        return False
+        return None
 
     if article is None:
-        return False
+        return None
 
-    return True
+    return article.title
 
 
 def old_get_links(parent: str) -> Union[list, None]:
@@ -61,52 +82,31 @@ def old_get_links(parent: str) -> Union[list, None]:
     return links
 
 
-def get_links(parent: str) -> Union[list, None]:
-    result = subprocess.run(
-        ["node", "wikilinks.js", parent],
-        capture_output=True,
-        text=True
-    )
-
-    if result.returncode != 0:
-        print("Error:", result.stderr)
-        return []
-
-    links = []
-    try:
-        links = json.loads(result.stdout)
-    except json.JSONDecodeError:
-        print("Failed to parse JSON:", result.stdout)
-        return []
-
-    return links
-
-
 def get_afrikaans_links(title: str) -> Union[list, None]:
     start_time = time.time()
-    try:
-        article = collection.find_one(
-            {"title": re.compile(f"^{title}$", re.IGNORECASE)})
-    except re.PatternError:
-        article = collection.find_one({"title": title})
-    links = []
-
-    # first fail in finding the page
-    if not article:
-        # print('Warning: Trying to get the alternative links from the API')
-        # links = old_get_links(title)
-        # print('Success!')
-        return None
-
-    for section in article.get("sections", []):
-        for paragraph in section.get("paragraphs", []):
-            for sentence in paragraph.get("sentences", []):
-                for link in sentence.get("links", []):
-                    if link.get("type") == "internal":
-                        links.append(link.get("page"))
+    article = collection.find_one({"_id": title})
 
     end_time = time.time() - start_time
+    # print(end_time * 1000)
+    # first fail in finding the page
+    if not article:
+        skibidi = generate_case_combinations(title)
+        for ski in skibidi:
+            article = collection.find_one({"_id": ski})
+        if not article:
+            return None
 
+    start_time = time.time()
+    links = [
+        link.get("page")
+        for section in article.get("sections", [])
+        for paragraph in section.get("paragraphs", [])
+        for sentence in paragraph.get("sentences", [])
+        for link in sentence.get("links", [])
+        if link.get("type") == "internal"
+    ]
+
+    end_time = time.time() - start_time
     efficiency_test(end_time * 1000)  # convert to ms
     return capitalise_list(links)
 
@@ -138,9 +138,15 @@ def add_path_to_graph(path: list):
 
 
 def get_fastest_route(start_article: str, end_article: str, degree: int) -> list:
-    if not does_article_exist(start_article) or not does_article_exist(end_article):
-        print('Error: Some of the provided articles do not exist')
+    corrected_start_article = correct_article(start_article)
+    corrected_end_article = correct_article(end_article)
+
+    if corrected_start_article is None or corrected_end_article is None:
+        print("The starting or ending article does not exist in the database")
         return []
+
+    start_article = corrected_start_article
+    end_article = corrected_end_article
 
     print('')
 
@@ -154,10 +160,12 @@ def get_fastest_route(start_article: str, end_article: str, degree: int) -> list
     ignored_pages = []
 
     while (q.size() > 0 and depth <= degree):
-        print(f"Exploring at degree: {depth}")
 
+        print(f"Exploring at degree: {depth}")
         level_size = q.size()
         for _ in range(level_size):
+            if pages_traversed % 10000 == 0:
+                print("+10,000 articles")
             current_node, path = q.dequeue()
 
             if current_node in visited:

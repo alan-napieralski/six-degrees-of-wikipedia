@@ -1,6 +1,4 @@
-from typing import Any
 import wikipedia
-
 
 from models.graph import Graph
 from utils.get_fastest_route import add_path_to_graph, get_fastest_route
@@ -17,8 +15,8 @@ def get_random_article() -> Union[str, None]:
 
 
 def run_test():
-    start_article = "Engeland"
-    end_article = "Verkiesing"
+    start_article = get_random_article()
+    end_article = get_random_article()
     degree = 6
 
     if start_article is None or end_article is None:
