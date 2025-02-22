@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import axios from 'axios'
 
+import Categories from "./Categories"
 
 const Analysis = () => {
 
@@ -8,25 +9,28 @@ const Analysis = () => {
   const [currentIndex, setCurrentIndex] = useState(0)
   const [isFinished, setIsFinished] = useState(false)
   const [isMounted, setIsMounted] = useState(false);
+  const [articleInfo, setArticleInfo] = useState(['', '', ''])
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
 
-  const handleComparison = (sway) => () => {
-    if (!data[currentIndex].article)
-      return
+  const handleComparison = useCallback(
+    (sway) => {
+      if (!data[currentIndex]?.article) return
 
-    setData(prevData => {
-      const newData = [...prevData]
-      newData[currentIndex] = { ...newData[currentIndex], val: sway }
-      return newData
-    })
+      setData((prevData) => {
+        const newData = [...prevData]
+        newData[currentIndex] = { ...newData[currentIndex], val: sway }
+        return newData
+      });
 
-    if ((currentIndex < data.length - 1) && !data[currentIndex].val) {
-      goForwards()
-    }
-  }
+      if (currentIndex < data.length - 1 && !data[currentIndex].val) {
+        goForwards()
+      }
+    },
+    [currentIndex, data]
+  );
 
   const goForwards = () => {
     if (currentIndex + 1 >= data.length) {
@@ -78,11 +82,17 @@ const Analysis = () => {
     const handleKeyPress = (event) => {
       if (event.key === "ArrowLeft") {
         handleComparison(0)
-      } else if (event.keu === "ArrowRight") {
+      } else if (event.key === "ArrowRight") {
         handleComparison(1)
       }
     }
-  }, [])
+
+    window.addEventListener("keydown", handleKeyPress)
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyPress)
+    }
+  }, [handleComparison])
 
   const articlesLeft = data.reduce((acc, prev) => prev.val === null ? ++acc : acc
     , 0)
@@ -90,6 +100,7 @@ const Analysis = () => {
   useEffect(() => {
     if (articlesLeft === 0 && isMounted) {
       setIsFinished(true)
+      console.log(data)
     }
   }, [articlesLeft])
 
@@ -103,10 +114,14 @@ const Analysis = () => {
     || 'error!'
 
   const currentValue = data[currentIndex]?.val
-  console.log(articlesLeft)
+
+  // categories
+  useEffect(() => {
+    setArticleInfo([startArticle, current, endArticle])
+  }, [currentIndex])
 
   return (
-    <div className="flex">
+    <div className="flex-row">
       <div className="flex-row justify-center items-center my-16 w-full h-64 border-3 border-x-0">
         <div className="grid grid-cols-3">
           <button onClick={goBack} className="font-bold text-lg bg-gray-300 rounded-lg">Go Back</button>
@@ -114,14 +129,13 @@ const Analysis = () => {
           <button onClick={goForwards} className="font-bold text-lg bg-gray-300 rounded-lg">Go Forwards</button>
         </div>
         <div className={`${currentValue === null ? '' : 'bg-green-100'} grid grid-cols-3 place-items-center py-20`}>
-          <button onClick={handleComparison(0)} className={`${isFinished ? 'bg-green-200' : 'bg-gray-300'} flex justify-center items-center font-bold text-lg min-w-32 max-w-60 h-20 border-3 rounded-lg hover:bg-green-200`}>{startArticle}</button>
+          <button onClick={() => handleComparison(0)} className={`${isFinished ? 'bg-green-200' : 'bg-gray-300'} flex justify-center items-center font-bold text-lg min-w-32 max-w-60 h-20 border-3 rounded-lg hover:bg-green-200`}>{startArticle}</button>
           <button className={`${isFinished ? 'bg-green-200' : ''} flex justify-center items-center font-bold text-lg min-w-32 max-w-60 h-20 border-3 rounded-lg`}>{current}</button>
-          <button onClick={handleComparison(1)} className={`${isFinished ? 'bg-green-200' : ''} flex justify-center items-center font-bold text-lg min-w-32 max-w-60 h-20 border-3 rounded-lg hover:bg-green-200`}>{endArticle}</button>
+          <button onClick={() => handleComparison(1)} className={`${isFinished ? 'bg-green-200' : ''} flex justify-center items-center font-bold text-lg min-w-32 max-w-60 h-20 border-3 rounded-lg hover:bg-green-200`}>{endArticle}</button>
 
         </div>
       </div>
-
-
+      <Categories articleInfo={articleInfo} />
     </div>
   )
 }
