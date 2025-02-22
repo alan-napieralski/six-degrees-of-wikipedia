@@ -6,9 +6,26 @@ const Analysis = () => {
 
   const [data, setData] = useState([])
   const [currentIndex, setCurrentIndex] = useState(0)
+  const [isFinished, setIsFinished] = useState(false)
+  const [isMounted, setIsMounted] = useState(false);
 
-  const handleComparison = () => {
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
+  const handleComparison = (sway) => () => {
+    if (!data[currentIndex].article)
+      return
+
+    setData(prevData => {
+      const newData = [...prevData]
+      newData[currentIndex] = { ...newData[currentIndex], val: sway }
+      return newData
+    })
+
+    if ((currentIndex < data.length - 1) && !data[currentIndex].val) {
+      goForwards()
+    }
   }
 
   const goForwards = () => {
@@ -50,7 +67,6 @@ const Analysis = () => {
     })
       .then((res) => {
         if (res.data && data.length === 0) {
-          console.log(res.data)
           setData(formatData(res.data))
         }
       })
@@ -61,30 +77,46 @@ const Analysis = () => {
   useEffect(() => {
     const handleKeyPress = (event) => {
       if (event.key === "ArrowLeft") {
-        handleComparison()
+        handleComparison(0)
       } else if (event.keu === "ArrowRight") {
-        handleComparison()
+        handleComparison(1)
       }
     }
   }, [])
 
-  const startArticle = data[currentIndex]?.start_art || 'error!'
-  const current = data[currentIndex]?.article || 'error!'
-  const endArticle = data[currentIndex]?.end_art || 'error!'
+  const articlesLeft = data.reduce((acc, prev) => prev.val === null ? ++acc : acc
+    , 0)
 
+  useEffect(() => {
+    if (articlesLeft === 0 && isMounted) {
+      setIsFinished(true)
+    }
+  }, [articlesLeft])
+
+  const startArticle = (!isFinished ? data[currentIndex]?.start_art : 'Finished')
+    || 'error!'
+
+  const current = (!isFinished ? data[currentIndex]?.article : 'Finished')
+    || 'error!'
+
+  const endArticle = (!isFinished ? data[currentIndex]?.end_art : 'Finished')
+    || 'error!'
+
+  const currentValue = data[currentIndex]?.val
+  console.log(articlesLeft)
 
   return (
     <div className="flex">
       <div className="flex-row justify-center items-center my-16 w-full h-64 border-3 border-x-0">
         <div className="grid grid-cols-3">
           <button onClick={goBack} className="font-bold text-lg bg-gray-300 rounded-lg">Go Back</button>
-          <div className="font-bold text-lg"></div>
+          <div className="font-bold text-lg">Articles left: {articlesLeft}</div>
           <button onClick={goForwards} className="font-bold text-lg bg-gray-300 rounded-lg">Go Forwards</button>
         </div>
-        <div className="grid grid-cols-3 place-items-center my-20">
-          <button onClick={handleComparison} className="bg-gray-300 flex justify-center items-center font-bold text-lg min-w-32 max-w-60 h-20 border-3 rounded-lg hover:bg-green-200">{startArticle}</button>
-          <button className="flex justify-center items-center font-bold text-lg min-w-32 max-w-60 h-20 border-3 rounded-lg">{current}</button>
-          <button onClick={handleComparison} className="bg-gray-300 flex justify-center items-center font-bold text-lg min-w-32 max-w-60 h-20 border-3 rounded-lg hover:bg-green-200">{endArticle}</button>
+        <div className={`${currentValue === null ? '' : 'bg-green-100'} grid grid-cols-3 place-items-center py-20`}>
+          <button onClick={handleComparison(0)} className={`${isFinished ? 'bg-green-200' : 'bg-gray-300'} flex justify-center items-center font-bold text-lg min-w-32 max-w-60 h-20 border-3 rounded-lg hover:bg-green-200`}>{startArticle}</button>
+          <button className={`${isFinished ? 'bg-green-200' : ''} flex justify-center items-center font-bold text-lg min-w-32 max-w-60 h-20 border-3 rounded-lg`}>{current}</button>
+          <button onClick={handleComparison(1)} className={`${isFinished ? 'bg-green-200' : ''} flex justify-center items-center font-bold text-lg min-w-32 max-w-60 h-20 border-3 rounded-lg hover:bg-green-200`}>{endArticle}</button>
 
         </div>
       </div>
