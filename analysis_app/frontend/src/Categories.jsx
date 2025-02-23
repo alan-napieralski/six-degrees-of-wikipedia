@@ -9,7 +9,6 @@ const Categories = ({ articleInfo }) => {
 
   const getCategories = async (title) => {
     let doc = await wiki.fetch(title)
-    console.log(doc.categories())
     return doc.categories()
   }
 
