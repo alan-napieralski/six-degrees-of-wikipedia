@@ -10,11 +10,11 @@ def print_first_n_lines(file_path, n):
             print(line.strip())
 
 
-file_path = sys.argv[1]
-line_limit = int(sys.argv[2])
+if __name__ == "__main__":
+    if (len(sys.argv) != 3):  # script name and two arguments
+        print("This program takes in two arguments: filepath, number of lines to print out")
 
-if (len(sys.argv) != 3):  # script name and two arguments
-    print("This program takes in two arguments: filepath, number of lines to print out")
+    file_path = sys.argv[1]
+    line_limit = int(sys.argv[2])
 
-# Example usage
-print_first_n_lines(file_path, line_limit)
+    print_first_n_lines(file_path, line_limit)

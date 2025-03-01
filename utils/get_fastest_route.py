@@ -2,7 +2,6 @@ from typing import Union
 
 from itertools import product
 import wikipedia
-import re
 import time
 
 from models.graph import Graph
@@ -57,7 +56,7 @@ def correct_article(title: str) -> Union[str, None]:
     except wikipedia.exceptions.DisambiguationError as e:
         print(f"Disambiguation page: {
               title}. Picking first option: {e.options[0]}")
-        article = e.options
+        article = e.options[0]
     except Exception:
         print(f"The article {title} does not exist in our record!")
         return None
@@ -90,11 +89,12 @@ def get_afrikaans_links(title: str) -> Union[list, None]:
     # print(end_time * 1000)
     # first fail in finding the page
     if not article:
-        skibidi = generate_case_combinations(title)
-        for ski in skibidi:
-            article = collection.find_one({"_id": ski})
-        if not article:
-            return None
+        for item in generate_case_combinations(title):
+            article = collection.find_one({"_id": item})
+            if article is not None:
+                return article
+
+        return None
 
     start_time = time.time()
     links = [
@@ -154,18 +154,18 @@ def get_fastest_route(start_article: str, end_article: str, degree: int) -> list
     visited = set()
     depth = 1
     pages_traversed = 0  # data analysis
+    count = 0
 
     q.enqueue((start_article, [start_article]))
 
     ignored_pages = []
 
     while (q.size() > 0 and depth <= degree):
-
+        print('')
         print(f"Exploring at degree: {depth}")
+        print('')
         level_size = q.size()
         for _ in range(level_size):
-            if pages_traversed % 10000 == 0:
-                print("+10,000 articles")
             current_node, path = q.dequeue()
 
             if current_node in visited:
@@ -178,6 +178,11 @@ def get_fastest_route(start_article: str, end_article: str, degree: int) -> list
                 # print(f"Error: Page '{current_node}' not found.")
                 ignored_pages.append(current_node)
                 continue
+
+            page_traverse_hop_range = len(links)
+            if (100000 - page_traverse_hop_range) <= pages_traversed % 100000 <= (100000 + page_traverse_hop_range):
+                print(f"{count}: + 100,000 articles")
+                count += 1
 
             for link in links:
                 if link in visited:

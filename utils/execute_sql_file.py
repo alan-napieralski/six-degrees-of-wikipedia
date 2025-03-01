@@ -1,4 +1,5 @@
 import mysql.connector
+import os
 
 
 def execute_sql_file(mysql_config, sql_file_path):
@@ -54,14 +55,16 @@ def execute_sql_file(mysql_config, sql_file_path):
 
 
 mysql_config = {
-    "host": "localhost",
+    "host": "127.0.0.1",
     "user": "typ",
-    "password": "mysqlpass",
+    "password": "example",
     "database": "localhost"
 }
 
 # Path to your SQL file
-sql_file_path = "split_files/chunk_3.sql"  # Path to your split file
+# Path to your split file
+sql_file_path = os.path.expanduser(
+    "~/Developer/TYP/output/chunk_1.sql")
 
 # Execute the SQL file
 execute_sql_file(mysql_config, sql_file_path)

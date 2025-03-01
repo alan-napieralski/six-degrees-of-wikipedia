@@ -175,3 +175,6 @@ cython_debug/
 data/
 output_data
 node_modules/
+out/
+output/
+db_data/

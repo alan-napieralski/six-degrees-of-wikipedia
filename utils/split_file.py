@@ -1,11 +1,11 @@
 import os
 
 
-def split_insert_statements(input_file, output_dir, max_lines=200):
+def split_insert_statements(input_file, output_dir, max_lines=1000):
     # Ensure the output directory exists
     os.makedirs(output_dir, exist_ok=True)
 
-    with open(input_file, "r") as infile:
+    with open(input_file, "r", encoding="latin1") as infile:
         insert_lines = []  # Buffer for `INSERT` statements
         file_count = 1
         config_lines = []
@@ -41,8 +41,8 @@ def split_insert_statements(input_file, output_dir, max_lines=200):
 
 
 # Specify the input file and output directory
-input_file = "../wikigolf/fiwiki-latest-pagelinks.sql"
-output_dir = "../wikigolf/fi_pagelinks_split/"
+input_file = "/Users/alannap/Downloads/enwiki-latest-categorylinks.sql"
+output_dir = os.path.abspath("../output")
 
 # Call the function to split the file
 split_insert_statements(input_file, output_dir)

@@ -2,7 +2,8 @@ import os
 import csv
 
 file_name = "all_paths"
-file_path = os.path.expanduser(f"~/Developer/TYP/output_data/{file_name}.csv")
+file_path = os.path.expanduser(
+    f"~/Developer/TYP/analysis_app/backend/{file_name}.csv")
 
 
 def append_path_to_csv(data: list[list[str]]):
