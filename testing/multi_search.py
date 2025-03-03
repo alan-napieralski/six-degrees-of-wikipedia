@@ -17,7 +17,7 @@ def get_random_article() -> Union[str, None]:
 def run_test():
     start_article = get_random_article()
     end_article = get_random_article()
-    degree = 5
+    degree = 6
 
     if start_article is None or end_article is None:
         print(

@@ -29,79 +29,89 @@ except sqlite3.Error as e:
     sys.exit(1)
 
 
-def check_target_categories_recursive():
+def breadth_first_search():
     """
-    Uses a single recursive SQL query to find if the start article
-    has any of the target categories within the specified depth.
+    Performs a breadth-first search through category hierarchy
+    using manual iteration to avoid recursive CTEs which can be slow
     """
     start_time = time.time()
 
-    # Format target categories for SQL IN clause
-    target_categories_str = ', '.join(f"'{cat}'" for cat in target_categories)
+    # Get the page ID of the starting article
+    article_query = "SELECT page_id FROM page WHERE page_title = ? AND page_namespace = 0"
+    page_result = cursor.execute(article_query, (start_article,)).fetchone()
 
-    # This query does a recursive search up the category tree
-    recursive_query = f"""
-    WITH RECURSIVE CategoryPath AS (
-        -- Base case: Get initial categories for the article
-        SELECT
-            cl_to AS category,
-            1 AS depth
-        FROM
-            categorylinks
-        WHERE
-            cl_from = (
-                SELECT page_id FROM page
-                WHERE page_title = ? AND page_namespace = 0
-            )
-
-        UNION ALL
-
-        -- Recursive case: Get parent categories
-        SELECT
-            cl_to AS category,
-            cp.depth + 1 AS depth
-        FROM
-            categorylinks
-        JOIN
-            page ON categorylinks.cl_from = page.page_id
-        JOIN
-            CategoryPath cp ON page.page_title = cp.category
-        WHERE
-            page.page_namespace = 14
-            AND cp.depth < ?
-    )
-    -- Check if any target category exists in the path
-    SELECT
-        category,
-        depth
-    FROM
-        CategoryPath
-    WHERE
-        category IN ({target_categories_str})
-    LIMIT 1;
-    """
-
-    try:
-        result = cursor.execute(
-            recursive_query, (start_article, max_depth)).fetchone()
-
-        print(f"Sqlite execution: {(time.time() - start_time) * 1000:.2f} ms")
-
-        if result:
-            category, depth = result
-            print(f"Found target category '{category}' at depth {depth}")
-            return True, category, depth
-        else:
-            print(f"No target categories found within depth {max_depth}")
-            return False, None, None
-
-    except sqlite3.Error as e:
-        print(f"Error in SQL query: {e}")
+    if not page_result:
+        print(f"Article '{start_article}' not found")
         return False, None, None
 
+    page_id = page_result[0]
 
-# Check if any target category exists in the hierarchy
-found, category, depth = check_target_categories_recursive()
+    # Keep track of categories we've seen
+    visited = set()
+
+    # Current depth level categories to check (page_id, depth)
+    current_level = [(page_id, 1)]
+
+    while current_level and current_level[0][1] <= max_depth:
+        next_level = []
+        current_depth = current_level[0][1]
+
+        # Build a list of all page IDs at this level for a single query
+        current_ids = [item[0] for item in current_level]
+
+        # Use parameter substitution for the IN clause
+        placeholders = ','.join(['?'] * len(current_ids))
+
+        # Get all categories for the current batch of pages
+        categories_query = f"""
+            SELECT cl_from, cl_to FROM categorylinks
+            WHERE cl_from IN ({placeholders})
+        """
+
+        try:
+            cursor.execute(categories_query, current_ids)
+            results = cursor.fetchall()
+
+            # Process all results (page_id -> category_name pairs)
+            for page_id, category_name in results:
+                # Check if this is a target category
+                if category_name in target_categories:
+                    elapsed = (time.time() - start_time) * 1000
+                    print(f"Sqlite execution: {elapsed:.2f} ms")
+                    return True, category_name, current_depth
+
+                # If not already visited, add to next level
+                if category_name not in visited:
+                    visited.add(category_name)
+
+                    # Get page_id for this category to check its parents in next iteration
+                    cat_page_query = """
+                        SELECT page_id FROM page 
+                        WHERE page_title = ? AND page_namespace = 14
+                    """
+                    cat_page = cursor.execute(
+                        cat_page_query, (category_name,)).fetchone()
+
+                    if cat_page:
+                        next_level.append((cat_page[0], current_depth + 1))
+
+        except sqlite3.Error as e:
+            print(f"SQL error: {e}")
+            break
+
+        # Move to next level
+        current_level = next_level
+
+        print(f"Checked depth {current_depth}, found {
+              len(next_level)} new categories to check")
+
+    elapsed = (time.time() - start_time) * 1000
+    print(f"Sqlite execution: {elapsed:.2f} ms")
+    return False, None, None
+
+
+# Run the BFS search
+found, category, depth = breadth_first_search()
 
 if found:
     print(f"SUCCESS: Article '{start_article}' is connected to target category '{
