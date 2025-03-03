@@ -211,93 +211,34 @@ def prioritize_links(links, target):
 def get_fastest_route(start_article: str, end_article: str, degree: int) -> list:
     """
     Find the shortest path between two Wikipedia articles using breadth-first search.
-    Optimized for performance with both high and low degree searches.
+    This implementation preserves the shortest path guarantee.
     """
-    # Initialize result cache if not already present
-    if not hasattr(get_fastest_route, 'result_cache'):
-        get_fastest_route.result_cache = {}
-
-    # Check cache for this specific query
-    cache_key = f"{start_article}|{end_article}|{degree}"
-    if cache_key in get_fastest_route.result_cache:
-        print("Result found in cache!")
-        return get_fastest_route.result_cache[cache_key]
-
     corrected_start_article = correct_article(start_article)
     corrected_end_article = correct_article(end_article)
 
     if corrected_start_article is None or corrected_end_article is None:
         print("The starting or ending article does not exist in the database")
-        get_fastest_route.result_cache[cache_key] = []
         return []
 
     start_article = corrected_start_article
     end_article = corrected_end_article
 
-    # Early check - if start and end are the same, return immediately
-    if start_article == end_article:
-        print(f"Start and end articles are the same: {start_article}")
-        result = [start_article]
-        get_fastest_route.result_cache[cache_key] = result
-        return result
-
-    print('')
-    print(f"Finding fastest route from '{start_article}' to '{
-          end_article}' within {degree} degrees")
     print('')
 
-    # For high degrees, use bidirectional search
-    use_bidirectional = degree >= 4
-
-    if use_bidirectional:
-        print("Using bidirectional search for deeper path finding")
-        return bidirectional_search(start_article, end_article, degree)
-
-    # Use standard BFS for lower degrees
     q = Queue()
     visited = set()
     depth = 1
     pages_traversed = 0  # data analysis
     count = 0
 
-    q.enqueue((start_article, [start_article]))
+    q.enqueue((start_article, [start_article]))  # node, path
+
     ignored_pages = []
 
     while q.size() > 0 and depth <= degree:
         print('')
-        print(f"Exploring at degree: {depth}, queue size: {q.size()}")
-        print('')
+        print(f"Exploring at degree: {depth}")
         level_size = q.size()
-
-        # For larger breadth searches, limit the number of nodes to explore per level
-        if level_size > 5000:
-            print(
-                f"Large level size ({level_size}), limiting to 5000 most promising nodes")
-            # Extract all nodes from queue
-            all_nodes = []
-            for _ in range(level_size):
-                all_nodes.append(q.dequeue())
-
-            # Score and sort nodes by relevance to target
-            def node_score(node_data):
-                node, path = node_data
-                # Check if node name contains words from target
-                target_words = end_article.lower().split()
-                node_words = node.lower().split()
-                word_overlap = sum(1 for w in node_words if any(
-                    tw in w for tw in target_words))
-                return word_overlap
-
-            all_nodes.sort(key=node_score, reverse=True)
-
-            # Take top 5000 nodes
-            top_nodes = all_nodes[:5000]
-            for node in top_nodes:
-                q.enqueue(node)
-
-            # Update level size
-            level_size = q.size()
-
         for _ in range(level_size):
             current_node, path = q.dequeue()
 
@@ -308,39 +249,16 @@ def get_fastest_route(start_article: str, end_article: str, degree: int) -> list
 
             links = get_links(current_node)
             if links is None:
+                # print(f"Error: Page '{current_node}' not found.")
                 ignored_pages.append(current_node)
                 continue
 
-            # For high degrees, limit links per node to avoid explosion
-            if depth >= 3 and len(links) > 100:
-                links = prioritize_links(links, end_article)[:100]
-
-            # Direct check for end article
-            if end_article in links:
-                new_path = path + [end_article]
-                print('')
-                print('Success! Route found directly:', " --> ".join(new_path))
-                print('')
-                print(f'Number of ignored articles: {len(ignored_pages)}')
-                print(f'Number of traversed pages: {pages_traversed}')
-                print(f'Average time for the links retrieval per page: {
-                      average(times)} ms')
-
-                # Skip validation for known direct links to improve performance
-                add_path_to_graph(new_path)
-                get_fastest_route.result_cache[cache_key] = new_path
-                return new_path
-
-            # Prioritize links by potential relevance
-            prioritized_links = prioritize_links(links, end_article)
-
-            # Progress tracking
             page_traverse_hop_range = len(links)
             if (100000 - page_traverse_hop_range) <= pages_traversed % 100000 <= (100000 + page_traverse_hop_range):
                 print(f"{count}: + 100,000 articles")
                 count += 1
 
-            for link in prioritized_links:
+            for link in links:
                 if link in visited:
                     continue
 
@@ -348,18 +266,22 @@ def get_fastest_route(start_article: str, end_article: str, degree: int) -> list
 
                 if link == end_article:
                     print('')
-                    print('Success! Route found:', " --> ".join(new_path))
+                    print('Success! Route found.', " --> ".join(new_path))
                     print('')
                     print(f'Number of ignored articles: {len(ignored_pages)}')
                     print(f'Number of traversed pages {pages_traversed}')
                     print(f'Average time for the links retrieval per page: {
                           average(times)} ms')
 
+                    # Add path to graph
                     add_path_to_graph(new_path)
-                    get_fastest_route.result_cache[cache_key] = new_path
+
+                    # Return path with analysis
                     return new_path
 
                 q.enqueue((link, new_path))
+                visited.add(current_node)
+
                 pages_traversed += 1
 
         depth += 1
@@ -370,149 +292,4 @@ def get_fastest_route(start_article: str, end_article: str, degree: int) -> list
     print(f'Average time for the links retrieval per page: {
           average(times)} ms')
 
-    # Cache the negative result
-    get_fastest_route.result_cache[cache_key] = []
     return []
-
-
-def bidirectional_search(start_article, end_article, max_degree):
-    """
-    Bidirectional search that explores from both the start and end points simultaneously.
-    Much more efficient for deeper searches.
-    """
-    print(f"Starting bidirectional search from {
-          start_article} to {end_article}")
-
-    # Forward direction
-    forward_queue = Queue()
-    forward_queue.enqueue((start_article, [start_article]))
-    forward_visited = {start_article: [start_article]}
-
-    # Backward direction
-    backward_queue = Queue()
-    backward_queue.enqueue((end_article, [end_article]))
-    backward_visited = {end_article: [end_article]}
-
-    # Statistical tracking
-    pages_traversed = 0
-    ignored_pages = []
-
-    forward_depth = 1
-    backward_depth = 1
-
-    # Keep track of the meeting point
-    meeting_point = None
-
-    # Limit how many nodes to process per level for efficiency
-    max_nodes_per_level = 2000
-
-    while (forward_queue.size() > 0 and backward_queue.size() > 0 and
-           forward_depth + backward_depth <= max_degree + 1):
-
-        # Process forward
-        print(f"Forward depth: {forward_depth}, queue size: {
-              forward_queue.size()}")
-        meeting_point = process_bidirectional_level(
-            forward_queue, forward_visited, backward_visited,
-            forward_depth, "forward", max_nodes_per_level
-        )
-
-        if meeting_point:
-            # Found a path! Combine the paths
-            forward_path = forward_visited[meeting_point[0]]
-            backward_path = list(reversed(backward_visited[meeting_point[1]]))
-            # Remove duplicate meeting point
-            combined_path = forward_path + backward_path[1:]
-
-            print('')
-            print('Success! Route found via bidirectional search:',
-                  " --> ".join(combined_path))
-            print('')
-            add_path_to_graph(combined_path)
-            return combined_path
-
-        forward_depth += 1
-
-        # Process backward
-        print(f"Backward depth: {backward_depth}, queue size: {
-              backward_queue.size()}")
-        meeting_point = process_bidirectional_level(
-            backward_queue, backward_visited, forward_visited,
-            backward_depth, "backward", max_nodes_per_level
-        )
-
-        if meeting_point:
-            # Found a path! Combine the paths
-            forward_path = forward_visited[meeting_point[1]]
-            backward_path = list(reversed(backward_visited[meeting_point[0]]))
-            # Remove duplicate meeting point
-            combined_path = forward_path + backward_path[1:]
-
-            print('')
-            print('Success! Route found via bidirectional search:',
-                  " --> ".join(combined_path))
-            print('')
-            add_path_to_graph(combined_path)
-            return combined_path
-
-        backward_depth += 1
-
-    print("No route found with bidirectional search")
-    return []
-
-
-def process_bidirectional_level(queue, this_visited, other_visited, depth, direction, max_nodes):
-    """Process one level of the bidirectional search"""
-    level_size = min(queue.size(), max_nodes)
-    print(f"Processing {level_size} nodes at {direction} depth {depth}")
-
-    # First, gather all nodes from this level
-    level_nodes = []
-    for _ in range(level_size):
-        if queue.size() > 0:
-            level_nodes.append(queue.dequeue())
-
-    # For high depths, prioritize nodes that might lead to intersection
-    if depth >= 2:
-        # Sort by potential to connect with the other side
-        def connection_potential(node_path):
-            node, _ = node_path
-            # High score if the node is already close to a node on the other side
-            for other_node in other_visited:
-                if node.lower() in other_node.lower() or other_node.lower() in node.lower():
-                    return 100
-            return 0
-
-        level_nodes.sort(key=connection_potential, reverse=True)
-
-    # Process each node
-    for current_node, path in level_nodes:
-        links = get_links(current_node)
-        if not links:
-            continue
-
-        # Limit links for deeper levels
-        if depth >= 2 and len(links) > 100:
-            target_article = path[0] if direction == "backward" else path[-1]
-            links = prioritize_links(links, target_article)[:100]
-
-        # Check each link
-        for link in links:
-            # Skip if already visited from this direction
-            if link in this_visited:
-                continue
-
-            new_path = path + [link]
-            this_visited[link] = new_path
-
-            # Check if we found an intersection
-            if link in other_visited:
-                return (link, link)
-
-            # Check if any direct link from this node connects to the other direction
-            if any(other_node == link for other_node in other_visited):
-                return (link, link)
-
-            queue.enqueue((link, new_path))
-
-    return None
