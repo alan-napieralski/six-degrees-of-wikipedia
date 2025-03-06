@@ -1,40 +1,44 @@
 import argparse
 import sqlite3
 import os.path
-import sys
 import time
 
-parser = argparse.ArgumentParser()
-parser.add_argument('-d', '--depth', type=int,
-                    help='Maximum depth to search up the category hierarchy')
-parser.add_argument('--db', help='Path to the database file',
-                    default="./db_data/enwiki.sqlite")
-parser.add_argument('start_article', help='The starting article title')
-parser.add_argument('target_categories', nargs='+',
-                    help='List of target categories to search for')
-args = parser.parse_args()
 
-max_depth = args.depth if args.depth is not None else 10
-db_path = args.db
-start_article = args.start_article
-target_categories = set(args.target_categories)
+LANG = 'pl'
 
-print(f"Database file exists: {os.path.exists(db_path)}")
 
-try:
-    conn = sqlite3.connect(db_path)
+def db_connect(db_path):
+    """Connect to the SQLite database"""
+    print(f"Database file exists: {os.path.exists(db_path)}")
+
+    try:
+        return sqlite3.connect(db_path)
+    except sqlite3.Error as e:
+        print(f"Detailed SQLite error: {e}")
+        return None
+
+
+def classify_article(conn, start_article, target_categories, max_depth=10):
+    """
+    Performs a breadth-first search through category hierarchy to find if an article
+    is connected to any of the target categories.
+
+    Args:
+        conn: SQLite connection
+        start_article: Article title to classify
+        target_categories: Set or list of target category names
+        max_depth: Maximum depth to search up the category hierarchy (default: 10)
+
+    Returns:
+        Tuple of (found, category, depth) where:
+            - found: Boolean indicating if a target category was found
+            - category: Name of the found category or None
+            - depth: Depth at which the category was found or None
+    """
     cursor = conn.cursor()
-except sqlite3.Error as e:
-    print(f"Detailed SQLite error: {e}")
-    sys.exit(1)
-
-
-def breadth_first_search():
-    """
-    Performs a breadth-first search through category hierarchy
-    using manual iteration to avoid recursive CTEs which can be slow
-    """
     start_time = time.time()
+    # Ensure it's a set for O(1) lookups
+    target_categories = set(target_categories)
 
     # Get the page ID of the starting article
     article_query = "SELECT page_id FROM page WHERE page_title = ? AND page_namespace = 0"
@@ -110,14 +114,72 @@ def breadth_first_search():
     return False, None, None
 
 
-# Run the BFS search
-found, category, depth = breadth_first_search()
+def main():
+    """Command-line entry point"""
+    parser = argparse.ArgumentParser(
+        description="Classify articles by searching up the category hierarchy")
+    parser.add_argument('-d', '--depth', type=int,
+                        help='Maximum depth to search up the category hierarchy')
+    parser.add_argument('--db', help='Path to the database file',
+                        default=f"./db_data/{LANG}wiki.sqlite")
+    parser.add_argument('start_article', help='The starting article title')
+    parser.add_argument('target_categories', nargs='+',
+                        help='List of target categories to search for')
+    args = parser.parse_args()
 
-if found:
-    print(f"SUCCESS: Article '{start_article}' is connected to target category '{
-          category}' within {depth} levels")
-else:
-    print(f"NOT FOUND: Article '{
-          start_article}' is not connected to any target categories within {max_depth} levels")
+    # Set defaults
+    max_depth = args.depth if args.depth is not None else 10
+    db_path = args.db
+    start_article = args.start_article
+    target_categories = args.target_categories
 
-conn.close()
+    # Connect to database
+    conn = db_connect(db_path)
+    if conn is None:
+        print(
+            'Error: Cannot establish connection with sqlite server. Exiting the program...')
+        return
+
+    # Run the classification
+    found, category, depth = classify_article(
+        conn, start_article, target_categories, max_depth)
+
+    # Print results
+    if found:
+        print(f"SUCCESS: Article '{start_article}' is connected to target category '{
+              category}' within {depth} levels")
+    else:
+        print(f"NOT FOUND: Article '{
+              start_article}' is not connected to any target categories within {max_depth} levels")
+
+
+# Example of how to use as an imported module:
+def classify_wiki_article(start_article, target_categories, max_depth=10, db_path=f"./db_data/{LANG}wiki.sqlite"):
+    """
+    Public API function for using this module from other Python code.
+
+    Args:
+        db_path: Path to the SQLite database file
+        start_article: Article title to classify
+        target_categories: List of target category names
+        max_depth: Maximum depth to search (default: 10)
+
+    Returns:
+        Tuple of (found, category, depth) where:
+            - found: Boolean indicating if a target category was found
+            - category: Name of the found category or None
+            - depth: Depth at which the category was found or None
+    """
+    conn = db_connect(db_path)
+    if conn is None:
+        print("Error: Connection could not been established")
+        return False, None, None
+
+    result = classify_article(
+        conn, start_article, target_categories, max_depth)
+    conn.close()
+    return result
+
+
+if __name__ == "__main__":
+    main()

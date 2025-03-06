@@ -18,13 +18,14 @@ def run_test():
     start_article = get_random_article()
     end_article = get_random_article()
     degree = 6
+    max_time_min = 5
 
     if start_article is None or end_article is None:
         print(
             "Error: Testing have failed. Starting and/or Ending article has not been computed")
         return None
 
-    path = get_fastest_route(start_article, end_article, degree)
+    path = get_fastest_route(start_article, end_article, degree, max_time_min)
     if len(path) <= 0:
         return None
 

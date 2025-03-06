@@ -1,5 +1,7 @@
-from typing import Union
+from typing import Union, List, Dict
 
+import signal
+import sys
 from itertools import product
 import wikipedia
 import time
@@ -8,28 +10,35 @@ from models.graph import Graph
 from models.queue import Queue
 
 from pymongo import MongoClient
+import pymongo.errors
 
+REQUEST_TIMEOUT = 1  # seconds
+LANG = 'pl'
 
 g = Graph()
 
-wikipedia.set_lang('en')
+wikipedia.set_lang(LANG)
 # the limit of the api is said to be 200 requests per minute
 
-client = MongoClient("mongodb://localhost:27017/")
-db = client["enwiki"]
-collection = db["pages"]
+try:
+    client = MongoClient("mongodb://localhost:27017/",
+                         serverSelectionTimeoutMS=5000)
+    client.server_info()  # Will raise exception if cannot connect
+    db = client[f"{LANG}wiki"]
+    collection = db["pages"]
+except Exception as e:
+    print(f"Failed to connect to MongoDB: {e}")
+    sys.exit(1)
 
 times = []
 
 
+class TimeoutError(Exception):
+    """Exception raised when a function times out."""
+    pass
+
+
 def generate_case_combinations(input_string):
-    # Memoization dictionary to avoid recalculating combinations
-    if not hasattr(generate_case_combinations, 'memo'):
-        generate_case_combinations.memo = {}
-
-    if input_string in generate_case_combinations.memo:
-        return generate_case_combinations.memo[input_string]
-
     def capitalize_combinations(word):
         # Generate combinations of lowercase and uppercase for the first letter of a word
         return [word[0].lower() + word[1:], word[0].upper() + word[1:]] if word else []
@@ -51,79 +60,92 @@ def generate_case_combinations(input_string):
     # Generate all combinations of the words
     result = [' '.join(comb) for comb in product(*word_combinations)]
 
-    # Cache the result
-    generate_case_combinations.memo[input_string] = result
     return result
 
 
 def correct_article(title: str) -> Union[str, None]:
-    # Cache for article correctness to avoid repeated API calls
-    if not hasattr(correct_article, 'cache'):
-        correct_article.cache = {}
-
-    if title in correct_article.cache:
-        return correct_article.cache[title]
-
     article = None
     try:
         article = wikipedia.page(title)
         print(f"The article named: {title} exists in our record")
-        result = article.title
 
     except wikipedia.exceptions.DisambiguationError as e:
         print(f"Disambiguation page: {
               title}. Picking first option: {e.options[0]}")
-        result = e.options[0]
+        article = e.options[0]
     except Exception:
         print(f"The article {title} does not exist in our record!")
-        result = None
+        return None
 
-    # Cache the result
-    correct_article.cache[title] = result
-    return result
+    if article is None:
+        return None
+
+    return article.title
+
+
+def timeout_handler(signum, frame):
+    """Handler for timeout signal."""
+    raise TimeoutError("Operation timed out")
+
+
+def get_links_with_timeout(title: str) -> Union[list, None]:
+    """Get links with a timeout to prevent hanging."""
+    # Set timeout
+    signal.signal(signal.SIGALRM, timeout_handler)
+    signal.alarm(REQUEST_TIMEOUT)
+
+    try:
+        result = get_links(title)
+        signal.alarm(0)  # Disable the alarm
+        return result
+    except TimeoutError:
+        print(f"Timed out getting links for {title}")
+        return None
+
+
+def get_api_links(parent: str) -> Union[list, None]:
+    links = []
+    try:
+        links = wikipedia.WikipediaPage(parent).links
+    except wikipedia.exceptions.PageError:
+        links = None
+    except wikipedia.exceptions.DisambiguationError as e:
+        print(f"Disambiguation page: {
+              parent}. Picking first option: {e.options[0]}")
+        links = e.options
+
+    return links
 
 
 def get_links(title: str) -> Union[list, None]:
-    # Cache to avoid repeated database lookups
-    if not hasattr(get_links, 'cache'):
-        get_links.cache = {}
+    try:
+        start_time = time.time()
+        article = collection.find_one({"_id": title})
 
-    if title in get_links.cache:
-        return get_links.cache[title]
-
-    start_time = time.time()
-    article = collection.find_one({"_id": title})
-
-    end_time = time.time() - start_time
-    # print(end_time * 1000)
-
-    # first fail in finding the page
-    if not article:
-        for item in generate_case_combinations(title):
-            article = collection.find_one({"_id": item})
-            if article is not None:
-                break
-
+        end_time = time.time() - start_time
+        # print(end_time * 1000)
+        # first fail in finding the page
         if not article:
-            get_links.cache[title] = None
+            for item in generate_case_combinations(title):
+                article = collection.find_one({"_id": item})
+                if article is not None:
+                    return article
+
             return None
 
-    start_time = time.time()
-    links = [
-        link.get("page")
-        for section in article.get("sections", [])
-        for paragraph in section.get("paragraphs", [])
-        for sentence in paragraph.get("sentences", [])
-        for link in sentence.get("links", [])
-        if link.get("type") == "internal"
-    ]
+        start_time = time.time()
 
-    end_time = time.time() - start_time
-    efficiency_test(end_time * 1000)  # convert to ms
+        links = extract_links_from_article(article)
 
-    result = capitalise_list(links)
-    get_links.cache[title] = result
-    return result
+        end_time = time.time() - start_time
+        efficiency_test(end_time * 1000)  # convert to ms
+    except pymongo.errors.OperationFailure as e:
+        print(f"Database operation failed: {e}")
+        return None
+    except Exception as e:
+        print(f"Unexpected error in get_links: {type(e).__name__}: {e}")
+        return None
+    return capitalise_list(links)
 
 
 def efficiency_test(tm):
@@ -137,159 +159,212 @@ def average(nums):
 
 
 def capitalise_list(arr):
-    # Memoize results to avoid redundant processing
-    if not hasattr(capitalise_list, 'cache'):
-        capitalise_list.cache = {}
-
-    result = []
-    for text in arr:
-        if text in capitalise_list.cache:
-            result.append(capitalise_list.cache[text])
-            continue
-
-        # Original process: split by space, capitalize, join, split by hyphen, capitalize, join
-        space_split = ' '.join([word.capitalize() for word in text.split()])
-        final = '-'.join([word.capitalize()
-                         for word in space_split.split('-')])
-
-        capitalise_list.cache[text] = final
-        result.append(final)
-
-    return result
+    space_split_word_arr = map(lambda text: ' '.join(
+        [word.capitalize() for word in text.split()]), arr)
+    return list(map(lambda text: '-'.join([word.capitalize() for word in text.split('-')]), space_split_word_arr))
 
 
 def add_path_to_graph(path: list):
-    for index in range(len(path) - 1):  # Optimized range
+    for index in range(len(path)):
+        if index >= len(path) - 1:
+            break
+
         g.add_node(path[index])
         g.add_node(path[index + 1])
         g.add_edge(path[index], path[index + 1])
 
 
-def validate_path(path):
-    """Validates that each step in the path is a valid link on Wikipedia"""
-    if len(path) < 2:
-        return True
+def extract_links_from_article(article: Dict) -> List[str]:
+    # Use set for faster lookup and to avoid duplicates
+    links = set()
 
-    for i in range(len(path) - 1):
-        current = path[i]
-        next_article = path[i+1]
+    # Avoid nested loops when possible
+    for section in article.get("sections", []):
+        for paragraph in section.get("paragraphs", []):
+            for sentence in paragraph.get("sentences", []):
+                for link in sentence.get("links", []):
+                    page = link.get("page")
+                    if (link.get("type") == "internal" and page and
+                        not page.startswith(("Dosiero:", "File:")) and
+                            ":" not in page):
+                        links.add(page)
 
-        try:
-            # Check if current article links to next article
-            links = get_links(current)
-            if links is None or next_article not in links:
-                print(f"ERROR: {current} does not link to {next_article}")
-                return False
-        except Exception as e:
-            print(f"Error validating {current}: {e}")
-            return False
-
-    return True
+    # Only capitalize at the end
+    return capitalise_list(list(links))
 
 
-def prioritize_links(links, target):
-    """Prioritize links that are more likely to lead to the target."""
-    if not links:
-        return []
+def get_fastest_route(start_article: str, end_article: str, degree: int, max_minutes: float = float('inf')) -> list:
+    # Setup a global timeout handler that will force exit
+    def timeout_handler(signum, frame):
+        print(f"\nFORCE TIMEOUT: {
+              max_minutes} minute limit reached. Terminating search.")
+        print(f'Number of ignored articles: {len(ignored_pages)}')
+        print(f'Number of traversed pages {pages_traversed}')
+        if times:
+            print(f'Average time for the links retrieval per page: {
+                  average(times)} ms')
+        else:
+            print('No links retrieved yet')
+        sys.exit(1)  # Force exit the program
 
-    # Simple heuristic: prioritize links containing words from the target
-    target_words = set(target.lower().replace(
-        '-', ' ').replace('_', ' ').split())
+    # Set the alarm to trigger after max_minutes
+    if max_minutes != float('inf'):
+        # Only set alarm if we have a finite timeout
+        signal.signal(signal.SIGALRM, timeout_handler)
+        signal.alarm(int(max_minutes * 60))  # Convert to seconds
 
-    def score_link(link):
-        link_lower = link.lower().replace('-', ' ').replace('_', ' ')
-        # Count how many target words appear in the link
-        word_matches = sum(1 for word in target_words if word in link_lower)
-        # Prioritize shorter titles (often more general articles)
-        length_score = 1.0 / (len(link_lower.split()) + 1)
-        return (word_matches, length_score)
-
-    # Sort links by score, highest first
-    return sorted(links, key=score_link, reverse=True)
-
-
-def get_fastest_route(start_article: str, end_article: str, degree: int) -> list:
-    """
-    Find the shortest path between two Wikipedia articles using breadth-first search.
-    This implementation preserves the shortest path guarantee.
-    """
     corrected_start_article = correct_article(start_article)
     corrected_end_article = correct_article(end_article)
 
     if corrected_start_article is None or corrected_end_article is None:
         print("The starting or ending article does not exist in the database")
+        # Cancel alarm if we're returning early
+        if max_minutes != float('inf'):
+            signal.alarm(0)
         return []
 
     start_article = corrected_start_article
     end_article = corrected_end_article
 
+    # Track execution time
+    start_time = time.time()
+    last_status_time = start_time
+    status_interval = 10  # Print status every 10 seconds
+
+    print('')
+    print(f"Starting search with {max_minutes} minute limit")
     print('')
 
     q = Queue()
     visited = set()
     depth = 1
-    pages_traversed = 0  # data analysis
+    pages_traversed = 0
     count = 0
 
-    q.enqueue((start_article, [start_article]))  # node, path
-
+    q.enqueue((start_article, [start_article]))
     ignored_pages = []
 
-    while q.size() > 0 and depth <= degree:
-        print('')
-        print(f"Exploring at degree: {depth}")
-        level_size = q.size()
-        for _ in range(level_size):
-            current_node, path = q.dequeue()
+    try:
+        while (q.size() > 0 and depth <= degree):
+            # Periodic status update for long-running searches
+            current_time = time.time()
+            elapsed = current_time - start_time
+            if current_time - last_status_time > status_interval:
+                print(f"Status: {
+                      elapsed/60:.1f} minutes elapsed, {q.size()} items in queue, depth {depth}")
+                last_status_time = current_time
 
-            if current_node in visited:
-                continue
+            print('')
+            print(f"Exploring at degree: {depth}")
+            print('')
 
-            visited.add(current_node)
+            # Process in smaller batches to check time more frequently
+            level_size = q.size()
+            # Process up to 100 items before checking time again
+            batch_size = min(level_size, 100)
 
-            links = get_links(current_node)
-            if links is None:
-                # print(f"Error: Page '{current_node}' not found.")
-                ignored_pages.append(current_node)
-                continue
+            items_at_level = 0
+            while items_at_level < level_size:
+                batch_count = min(batch_size, level_size - items_at_level)
 
-            page_traverse_hop_range = len(links)
-            if (100000 - page_traverse_hop_range) <= pages_traversed % 100000 <= (100000 + page_traverse_hop_range):
-                print(f"{count}: + 100,000 articles")
-                count += 1
+                for _ in range(batch_count):
+                    current_node, path = q.dequeue()
 
-            for link in links:
-                if link in visited:
-                    continue
+                    if current_node in visited:
+                        continue
 
-                new_path = path + [link]
+                    visited.add(current_node)
 
-                if link == end_article:
-                    print('')
-                    print('Success! Route found.', " --> ".join(new_path))
-                    print('')
+                    # This is a potentially blocking operation
+                    links = get_links_with_timeout(current_node)
+                    if links is None:
+                        ignored_pages.append(current_node)
+                        continue
+
+                    page_traverse_hop_range = len(links)
+                    article_count_range = 50000
+                    if (article_count_range - page_traverse_hop_range) <= pages_traversed % article_count_range <= (article_count_range + page_traverse_hop_range):
+                        print(f"{count}: + {article_count_range} articles")
+                        count += 1
+
+                    for link in links:
+                        if link in visited:
+                            continue
+
+                        new_path = path + [link]
+
+                        if link == end_article:
+                            print('')
+                            print('Success! Route found.',
+                                  " --> ".join(new_path))
+                            print('')
+                            print(f'Number of ignored articles: {
+                                  len(ignored_pages)}')
+                            print(f'Number of traversed pages {
+                                  pages_traversed}')
+                            print(f'Average time for the links retrieval per page: {
+                                  average(times)} ms')
+                            print(f'Total search time: {
+                                  (time.time() - start_time) / 60:.2f} minutes')
+
+                            # Cancel alarm before returning
+                            if max_minutes != float('inf'):
+                                signal.alarm(0)
+                            return new_path
+
+                        if link is not None:
+                            q.enqueue((link, new_path))
+
+                        pages_traversed += 1
+
+                items_at_level += batch_count
+
+                # Check elapsed time after each small batch
+                elapsed = time.time() - start_time
+                if elapsed / 60 > max_minutes:
+                    print(f"\nTime limit of {
+                          max_minutes} minutes exceeded. Stopping search.")
                     print(f'Number of ignored articles: {len(ignored_pages)}')
                     print(f'Number of traversed pages {pages_traversed}')
                     print(f'Average time for the links retrieval per page: {
                           average(times)} ms')
+                    print(f'Total search time: {elapsed / 60:.2f} minutes')
 
-                    # Add path to graph
-                    add_path_to_graph(new_path)
+                    # Cancel alarm before returning
+                    if max_minutes != float('inf'):
+                        signal.alarm(0)
+                    return []
 
-                    # Return path with analysis
-                    return new_path
+            depth += 1
 
-                q.enqueue((link, new_path))
-                visited.add(current_node)
+        print("No route found within the specified degree")
+        print(f'Number of ignored articles: {len(ignored_pages)}')
+        print(f'Number of traversed pages {pages_traversed}')
+        print(f'Average time for the links retrieval per page: {
+              average(times)} ms')
+        print(f'Total search time: {
+              (time.time() - start_time) / 60:.2f} minutes')
 
-                pages_traversed += 1
+        # Cancel alarm before returning
+        if max_minutes != float('inf'):
+            signal.alarm(0)
+        return []
 
-        depth += 1
+    except Exception as e:
+        print(f"Search terminated due to error: {type(e).__name__}: {e}")
+        print(f'Number of ignored articles: {len(ignored_pages)}')
+        print(f'Number of traversed pages {pages_traversed}')
+        if times:
+            print(f'Average time for the links retrieval per page: {
+                  average(times)} ms')
+        print(f'Total search time: {
+              (time.time() - start_time) / 60:.2f} minutes')
 
-    print("No route found within the specified degree")
-    print(f'Number of ignored articles: {len(ignored_pages)}')
-    print(f'Number of traversed pages {pages_traversed}')
-    print(f'Average time for the links retrieval per page: {
-          average(times)} ms')
-
-    return []
+        # Cancel alarm before returning
+        if max_minutes != float('inf'):
+            signal.alarm(0)
+        return []
+    finally:
+        # Ensure alarm is cancelled in all cases
+        if max_minutes != float('inf'):
+            signal.alarm(0)
