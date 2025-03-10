@@ -1,6 +1,6 @@
 from testing.multi_search import run_test
 from utils.matrix_manipulation import connect_matrixes
-from testing.classify_article import run_test
+from utils.distance_analysis import main
 
 
 def main_algorithm():
@@ -18,9 +18,12 @@ def main_algorithm():
 
 
 def category_classification():
-    
     run_test()
 
 
+def distance_analysis():
+    main()
+
+
 if __name__ == "__main__":
-    category_classification()
+    run_test()

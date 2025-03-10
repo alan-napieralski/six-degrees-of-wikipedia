@@ -19,10 +19,28 @@ g = Graph()
 
 wikipedia.set_lang(LANG)
 # the limit of the api is said to be 200 requests per minute
+times = []
+
+
+last_iteration_error = False
+timeout_errors = 0
+
+
+class TimeoutError(Exception):
+    """Exception raised when a function times out."""
+    pass
+
 
 try:
-    client = MongoClient("mongodb://localhost:27017/",
-                         serverSelectionTimeoutMS=5000)
+    client = MongoClient(
+        "mongodb://localhost:27017/",
+        serverSelectionTimeoutMS=5000,
+        maxPoolSize=10,  # Limit connection pool size
+        # Set smaller values for cache limits
+        document_class=dict,
+        tz_aware=False,
+        connect=False  # Connect on first operation instead of at client creation
+    )
     client.server_info()  # Will raise exception if cannot connect
     db = client[f"{LANG}wiki"]
     collection = db["pages"]
@@ -30,12 +48,7 @@ except Exception as e:
     print(f"Failed to connect to MongoDB: {e}")
     sys.exit(1)
 
-times = []
-
-
-class TimeoutError(Exception):
-    """Exception raised when a function times out."""
-    pass
+# In your loop or at periodic intervals, add this to clear cche
 
 
 def generate_case_combinations(input_string):
@@ -83,26 +96,6 @@ def correct_article(title: str) -> Union[str, None]:
     return article.title
 
 
-def timeout_handler(signum, frame):
-    """Handler for timeout signal."""
-    raise TimeoutError("Operation timed out")
-
-
-def get_links_with_timeout(title: str) -> Union[list, None]:
-    """Get links with a timeout to prevent hanging."""
-    # Set timeout
-    signal.signal(signal.SIGALRM, timeout_handler)
-    signal.alarm(REQUEST_TIMEOUT)
-
-    try:
-        result = get_links(title)
-        signal.alarm(0)  # Disable the alarm
-        return result
-    except TimeoutError:
-        print(f"Timed out getting links for {title}")
-        return None
-
-
 def get_api_links(parent: str) -> Union[list, None]:
     links = []
     try:
@@ -118,34 +111,52 @@ def get_api_links(parent: str) -> Union[list, None]:
 
 
 def get_links(title: str) -> Union[list, None]:
+    global last_iteration_error
+    global timeout_errors
+
     try:
         start_time = time.time()
+
         article = collection.find_one({"_id": title})
 
         end_time = time.time() - start_time
         # print(end_time * 1000)
-        # first fail in finding the page
-        if not article:
-            for item in generate_case_combinations(title):
-                article = collection.find_one({"_id": item})
-                if article is not None:
-                    return article
 
-            return None
+        if not article:
+            for el in generate_case_combinations(title):
+                article = collection.find_one({"_id": el})
+                if article is not None:
+                    break
 
         start_time = time.time()
 
-        links = extract_links_from_article(article)
+        links = None
+        if article:
+            links = extract_links_from_article(article)
 
         end_time = time.time() - start_time
         efficiency_test(end_time * 1000)  # convert to ms
+
+        last_iteration_error = False
+        timeout_errors = 0
+
     except pymongo.errors.OperationFailure as e:
         print(f"Database operation failed: {e}")
         return None
     except Exception as e:
         print(f"Unexpected error in get_links: {type(e).__name__}: {e}")
+        if last_iteration_error:
+            timeout_errors += 1
+            print(f"Timeout errors: {timeout_errors}")
+        last_iteration_error = True
+
+        if timeout_errors >= 5:
+            print('Error: get_links function failed to run')
+            return []
+
         return None
-    return capitalise_list(links)
+
+    return links
 
 
 def efficiency_test(tm):
@@ -265,6 +276,7 @@ def get_fastest_route(start_article: str, end_article: str, degree: int, max_min
 
             items_at_level = 0
             while items_at_level < level_size:
+
                 batch_count = min(batch_size, level_size - items_at_level)
 
                 for _ in range(batch_count):
@@ -276,7 +288,7 @@ def get_fastest_route(start_article: str, end_article: str, degree: int, max_min
                     visited.add(current_node)
 
                     # This is a potentially blocking operation
-                    links = get_links_with_timeout(current_node)
+                    links = get_links(current_node)
                     if links is None:
                         ignored_pages.append(current_node)
                         continue
@@ -294,6 +306,7 @@ def get_fastest_route(start_article: str, end_article: str, degree: int, max_min
                         new_path = path + [link]
 
                         if link == end_article:
+                            print(f"NEW PATH: {new_path}")
                             print('')
                             print('Success! Route found.',
                                   " --> ".join(new_path))
@@ -314,8 +327,7 @@ def get_fastest_route(start_article: str, end_article: str, degree: int, max_min
 
                         if link is not None:
                             q.enqueue((link, new_path))
-
-                        pages_traversed += 1
+                            pages_traversed += 1
 
                 items_at_level += batch_count
 
