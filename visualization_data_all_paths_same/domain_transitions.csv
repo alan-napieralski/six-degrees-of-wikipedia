@@ -1,0 +1,65 @@
+From Domain,To Domain,Count,Percentage
+Social Sciences,Politics & Government,21,8.08
+Politics & Government,Humanities,17,6.54
+Humanities,Politics & Government,15,5.77
+Politics & Government,Social Sciences,14,5.38
+Politics & Government,Society,14,5.38
+Society,Humanities,12,4.62
+Humanities,Social Sciences,12,4.62
+Social Sciences,Humanities,10,3.85
+Society,Social Sciences,9,3.46
+Politics & Government,Arts & Culture,7,2.69
+Arts & Culture,Humanities,7,2.69
+Social Sciences,Society,7,2.69
+Media & Entertainment,Politics & Government,6,2.31
+Politics & Government,Media & Entertainment,6,2.31
+Humanities,Arts & Culture,6,2.31
+Arts & Culture,Media & Entertainment,6,2.31
+Humanities,Society,5,1.92
+Social Sciences,Arts & Culture,4,1.54
+Social Sciences,Natural Sciences,4,1.54
+Natural Sciences,Social Sciences,4,1.54
+Society,Politics & Government,4,1.54
+Humanities,Nature & Environment,4,1.54
+Nature & Environment,Natural Sciences,4,1.54
+Arts & Culture,Politics & Government,4,1.54
+Business & Economy,Social Sciences,3,1.15
+Media & Entertainment,Social Sciences,3,1.15
+Media & Entertainment,Society,3,1.15
+Humanities,Natural Sciences,3,1.15
+Society,Arts & Culture,3,1.15
+Social Sciences,Media & Entertainment,2,0.77
+Nature & Environment,Politics & Government,2,0.77
+Society,Business & Economy,2,0.77
+Natural Sciences,Nature & Environment,2,0.77
+Technology & Engineering,Politics & Government,2,0.77
+Natural Sciences,Humanities,2,0.77
+Social Sciences,Technology & Engineering,2,0.77
+Politics & Government,Business & Economy,2,0.77
+Medicine & Health,Politics & Government,1,0.38
+Arts & Culture,Social Sciences,1,0.38
+Politics & Government,Natural Sciences,1,0.38
+Business & Economy,Humanities,1,0.38
+Natural Sciences,Arts & Culture,1,0.38
+Natural Sciences,Society,1,0.38
+Politics & Government,Medicine & Health,1,0.38
+Medicine & Health,Humanities,1,0.38
+Social Sciences,Business & Economy,1,0.38
+Business & Economy,Politics & Government,1,0.38
+Natural Sciences,Politics & Government,1,0.38
+Society,Technology & Engineering,1,0.38
+Humanities,Business & Economy,1,0.38
+Arts & Culture,Society,1,0.38
+Technology & Engineering,Social Sciences,1,0.38
+Politics & Government,Technology & Engineering,1,0.38
+Technology & Engineering,Humanities,1,0.38
+Nature & Environment,Social Sciences,1,0.38
+Arts & Culture,Medicine & Health,1,0.38
+Medicine & Health,Society,1,0.38
+Society,Nature & Environment,1,0.38
+Nature & Environment,Media & Entertainment,1,0.38
+Business & Economy,Society,1,0.38
+Social Sciences,Places & Geography,1,0.38
+Places & Geography,Social Sciences,1,0.38
+Humanities,Technology & Engineering,1,0.38
+Technology & Engineering,Society,1,0.38

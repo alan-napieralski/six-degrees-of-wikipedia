@@ -36,14 +36,12 @@ class Queue(Generic[T]):
         return len(self.queue)
 
     def indexOf(self, item: T) -> int:
-        # Search for the item (only page part of tuple) and return its index
         for i, (page, _) in enumerate(self.queue):
             if page == item:
                 return i
         return -1
 
     def index(self, idx: int) -> Tuple[T, List[str]]:
-        # Returns the tuple at index idx
         return self.queue[idx]
 
     def print_queue_as_route(self) -> None:

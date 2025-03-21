@@ -1,0 +1,90 @@
+From Domain,To Domain,Count,Percentage
+Social Sciences,Politics & Government,39,5.89
+Humanities,Social Sciences,34,5.14
+Politics & Government,Social Sciences,32,4.83
+Politics & Government,Humanities,30,4.53
+Humanities,Politics & Government,30,4.53
+Social Sciences,Humanities,27,4.08
+Social Sciences,Society,24,3.63
+Society,Politics & Government,20,3.02
+Humanities,Society,17,2.57
+Society,Humanities,17,2.57
+Politics & Government,Society,17,2.57
+Media & Entertainment,Politics & Government,15,2.27
+Politics & Government,Arts & Culture,14,2.11
+Humanities,Arts & Culture,13,1.96
+Media & Entertainment,Social Sciences,13,1.96
+Society,Social Sciences,13,1.96
+Arts & Culture,Humanities,12,1.81
+Social Sciences,Natural Sciences,12,1.81
+Politics & Government,Business & Economy,11,1.66
+Politics & Government,Media & Entertainment,10,1.51
+Social Sciences,Arts & Culture,10,1.51
+Arts & Culture,Social Sciences,10,1.51
+Business & Economy,Social Sciences,9,1.36
+Politics & Government,Natural Sciences,9,1.36
+Media & Entertainment,Humanities,9,1.36
+Arts & Culture,Politics & Government,9,1.36
+Natural Sciences,Politics & Government,8,1.21
+Society,Arts & Culture,8,1.21
+Humanities,Natural Sciences,8,1.21
+Arts & Culture,Society,8,1.21
+Natural Sciences,Humanities,7,1.06
+Arts & Culture,Natural Sciences,7,1.06
+Humanities,Media & Entertainment,7,1.06
+Social Sciences,Business & Economy,7,1.06
+Natural Sciences,Social Sciences,7,1.06
+Business & Economy,Humanities,6,0.91
+Business & Economy,Politics & Government,5,0.76
+Technology & Engineering,Politics & Government,5,0.76
+Society,Natural Sciences,5,0.76
+Media & Entertainment,Society,5,0.76
+Natural Sciences,Medicine & Health,5,0.76
+Medicine & Health,Humanities,4,0.60
+Medicine & Health,Natural Sciences,4,0.60
+Business & Economy,Arts & Culture,4,0.60
+Media & Entertainment,Arts & Culture,4,0.60
+Social Sciences,Media & Entertainment,4,0.60
+Humanities,Medicine & Health,4,0.60
+Arts & Culture,Media & Entertainment,4,0.60
+Natural Sciences,Society,4,0.60
+Society,Business & Economy,4,0.60
+Arts & Culture,Business & Economy,3,0.45
+Media & Entertainment,Technology & Engineering,3,0.45
+Business & Economy,Technology & Engineering,3,0.45
+Technology & Engineering,Humanities,3,0.45
+Natural Sciences,Nature & Environment,3,0.45
+Nature & Environment,Natural Sciences,3,0.45
+Natural Sciences,Media & Entertainment,3,0.45
+Society,Medicine & Health,3,0.45
+Society,Media & Entertainment,3,0.45
+Medicine & Health,Social Sciences,3,0.45
+Technology & Engineering,Society,3,0.45
+Natural Sciences,Arts & Culture,3,0.45
+Humanities,Business & Economy,3,0.45
+Politics & Government,Information & Communication,2,0.30
+Business & Economy,Media & Entertainment,2,0.30
+Medicine & Health,Arts & Culture,2,0.30
+Medicine & Health,Politics & Government,2,0.30
+Natural Sciences,Technology & Engineering,2,0.30
+Politics & Government,Medicine & Health,2,0.30
+Society,Technology & Engineering,2,0.30
+Media & Entertainment,Business & Economy,1,0.15
+Information & Communication,Arts & Culture,1,0.15
+Arts & Culture,Technology & Engineering,1,0.15
+Arts & Culture,Medicine & Health,1,0.15
+Information & Communication,Medicine & Health,1,0.15
+Politics & Government,Nature & Environment,1,0.15
+Social Sciences,Medicine & Health,1,0.15
+Technology & Engineering,Social Sciences,1,0.15
+Media & Entertainment,Natural Sciences,1,0.15
+Humanities,Technology & Engineering,1,0.15
+Information & Communication,Politics & Government,1,0.15
+Politics & Government,Technology & Engineering,1,0.15
+Technology & Engineering,Business & Economy,1,0.15
+Social Sciences,Information & Communication,1,0.15
+Natural Sciences,Business & Economy,1,0.15
+Business & Economy,Medicine & Health,1,0.15
+Technology & Engineering,Information & Communication,1,0.15
+Information & Communication,Technology & Engineering,1,0.15
+Technology & Engineering,Medicine & Health,1,0.15

@@ -11,6 +11,7 @@ from utils.generate_case_variations import generate_case_combinations
 
 db_path = "./db_data/plwiki.sqlite"
 csv_path = "./output_data/all_paths.csv"
+classified_article_total = 0
 
 conn = None
 try:
@@ -39,7 +40,7 @@ def load_csv():
 
 def find_article(article: str) -> Tuple[bool, Optional[str]]:
     """Find an article with proper case in database."""
-    if not conn:
+    if not conn or not article:
         return False, None
 
     cursor = conn.cursor()
@@ -52,42 +53,43 @@ def find_article(article: str) -> Tuple[bool, Optional[str]]:
         if result:
             return True, result[1]
 
-    # # using a flexible approach with LIKE in sqlite3 when still not found
-    # words = article.replace(' ', '_').split('_')
-    # key_words = [wrd for wrd in words if len(wrd) > 3]
-    #
-    # if key_words:
-    #     search_words = key_words[:3]
-    #     like_conditions = [
-    #         "lower(page_title) like ?" for _ in search_words]
-    #     like_params = [f"%{word.lower()}%" for word in search_words]
-    #
-    #     flexible_query = f"""
-    #         select page_id, page_title from page
-    #         where {' and '.join(like_conditions)}
-    #         and page_namespace = 0
-    #         limit 5
-    #     """
-    #
-    #     print('Using LIKE ..........')
-    #     results = cursor.execute(flexible_query, like_params).fetchall()
-    #
-    #     for result in results:
-    #         db_title = result[1].lower()
-    #         search_title = article.lower().replace(' ', '_')
-    #
-    #         # compare word sets
-    #         db_words = set(db_title.split('_'))
-    #         search_words_set = set(search_title.split('_'))
-    #
-    #         common_words = db_words.intersection(search_words_set)
-    #         if len(common_words) >= len(search_words_set) / 2:
-    #             return True, result[1]
+    # using a flexible approach with LIKE in sqlite3 when still not found
+    words = article.replace(' ', '_').split('_')
+    key_words = [wrd for wrd in words if len(wrd) > 3]
+
+    if key_words:
+        search_words = key_words[:3]
+        like_conditions = [
+            "lower(page_title) like ?" for _ in search_words]
+        like_params = [f"%{word.lower()}%" for word in search_words]
+
+        flexible_query = f"""
+            select page_id, page_title from page
+            where {' and '.join(like_conditions)}
+            and page_namespace = 0
+            limit 5
+        """
+
+        print('Using LIKE ..........')
+        results = cursor.execute(flexible_query, like_params).fetchall()
+
+        for result in results:
+            db_title = result[1].lower()
+            search_title = article.lower().replace(' ', '_')
+
+            # compare word sets
+            db_words = set(db_title.split('_'))
+            search_words_set = set(search_title.split('_'))
+
+            common_words = db_words.intersection(search_words_set)
+            if len(common_words) >= len(search_words_set) / 2:
+                return True, result[1]
 
     return False, None
 
 
 def classify_paths(paths):
+    global classified_article_total
     result = []
     for path_idx, path in enumerate(paths):
         print()
@@ -101,17 +103,18 @@ def classify_paths(paths):
                 continue
 
             path_dict[actual_article] = classify_article(conn,
-                actual_article, category_to_domain)[1]
+                                                         actual_article, category_to_domain)[1]
             print(f"{article} -> {path_dict[actual_article]}")
+            classified_article_total += 1
         result.append(path_dict)
 
-    print(f"{len(result)} out of {len(paths)} have been classified")
+    print(f"{classified_article_total} out of {
+          len(paths)} have been classified")
     return result
 
 
 class WikiAnalyser():
     def __init__(self) -> None:
-        self.csv_path = "./output_data/all_paths.csv"
 
         self.all_category_pairs = []
         self.all_domain_pairs = []
@@ -140,9 +143,10 @@ class WikiAnalyser():
             # conversion to separete ordered lists of articles and categories
             articles = list(path.keys())
             categories = [path[article] for article in articles]
-            domains = [category_to_domain[category] for category in categories]
+            domains = [category_to_domain[category]
+                       for category in categories if category is not None]
 
-            for i in range(len(articles) - 1):
+            for i in range(len(domains) - 1):
                 prev_domain = domains[i]
                 curr_domain = domains[i + 1]
 
@@ -182,7 +186,7 @@ class WikiAnalyser():
 
         percentages_by_position = {}
         for position, count in transitions_by_position.items():
-            percentages_by_position[position] = (
+            percentages_by_position[position+1] = (
                 count / total_transitions) * 100
 
         self.transition_percentages_by_position = percentages_by_position
@@ -205,7 +209,8 @@ class WikiAnalyser():
         for path in paths:
             articles = list(path.keys())
             categories = [path[article] for article in articles]
-            domains = [category_to_domain[category] for category in categories]
+            domains = [category_to_domain[category]
+                       for category in categories if category is not None]
 
             current_chain_start = None
             current_chain_domain = None
@@ -284,6 +289,8 @@ class WikiAnalyser():
         if self.all_domain_pairs:
             print(f"Total domain transitions: {
                   len(self.all_domain_pairs)}")
+            print(f"Average domain transitions per path: {
+                  len(self.all_domain_pairs) / classified_article_total:.2f}")
             print(f"Average position of first transition: {
                   self.average_first_transitions:.2f}")
 
@@ -360,11 +367,129 @@ class WikiAnalyser():
         print("\n" + "="*80)
 
 
+def export_analysis_to_csv(analyser, output_dir="./visualization_data/"):
+    """
+    Export analysis data to CSV files for visualization in Excel.
+
+    Args:
+        analyser: WikiAnalyser instance containing the analysis data
+        output_dir: Directory where CSV files will be saved
+    """
+    import os
+
+    # Create the output directory if it doesn't exist
+    os.makedirs(output_dir, exist_ok=True)
+
+    # 1. Domain transition frequencies
+    if analyser.all_domain_pairs:
+        transition_counter = Counter(analyser.all_domain_pairs)
+        total_transitions = len(analyser.all_domain_pairs)
+
+        with open(f"{output_dir}domain_transitions.csv", 'w', newline='', encoding='utf-8') as f:
+            writer = csv.writer(f)
+            writer.writerow(
+                ['From Domain', 'To Domain', 'Count', 'Percentage'])
+
+            for (from_domain, to_domain), count in transition_counter.most_common():
+                percentage = (count / total_transitions) * 100
+                writer.writerow(
+                    [from_domain, to_domain, count, f"{percentage:.2f}"])
+
+        print(f"Exported domain transitions to {
+              output_dir}domain_transitions.csv")
+
+    # 2. Transitions by position
+    if analyser.transition_percentages_by_position:
+        with open(f"{output_dir}transitions_by_position.csv", 'w', newline='', encoding='utf-8') as f:
+            writer = csv.writer(f)
+            writer.writerow(['Position', 'Percentage'])
+
+            for position in sorted(analyser.transition_percentages_by_position.keys()):
+                percentage = analyser.transition_percentages_by_position[position]
+                writer.writerow([position, f"{percentage:.2f}"])
+
+        print(f"Exported transitions by position to {
+              output_dir}transitions_by_position.csv")
+
+    # 3. Same-domain chains analysis
+    if analyser.chain_stats and analyser.chain_stats.get("total_chains", 0) > 0:
+        # 3.1 Chains by starting position
+        with open(f"{output_dir}chains_by_position.csv", 'w', newline='', encoding='utf-8') as f:
+            writer = csv.writer(f)
+            writer.writerow(['Starting Position', 'Count', 'Percentage'])
+
+            for position in sorted(analyser.chain_stats["chains_by_position"].keys()):
+                count = analyser.chain_stats["chains_by_position"][position]
+                percentage = analyser.chain_stats["position_percentages"][position]
+                writer.writerow([position, count, f"{percentage:.2f}"])
+
+        print(f"Exported chains by position to {
+              output_dir}chains_by_position.csv")
+
+        # 3.2 Position-length combinations
+        with open(f"{output_dir}position_length_combinations.csv", 'w', newline='', encoding='utf-8') as f:
+            writer = csv.writer(f)
+            writer.writerow(
+                ['Position', 'Chain Length', 'Count', 'Percentage'])
+
+            sorted_combinations = sorted(
+                analyser.chain_stats["chains_by_position_and_length"].items(),
+                key=lambda x: x[1],
+                reverse=True
+            )
+
+            for (position, length), count in sorted_combinations:
+                percentage = analyser.chain_stats["position_length_percentages"][(
+                    position, length)]
+                writer.writerow([position, length, count, f"{percentage:.2f}"])
+
+        print(f"Exported position-length combinations to {
+              output_dir}position_length_combinations.csv")
+
+        # 3.3 Summary statistics
+        with open(f"{output_dir}chain_statistics.csv", 'w', newline='', encoding='utf-8') as f:
+            writer = csv.writer(f)
+            writer.writerow(['Metric', 'Value'])
+            writer.writerow(
+                ['Total Chains', analyser.chain_stats['total_chains']])
+            writer.writerow(['Average Chain Length', f"{
+                            analyser.chain_stats['avg_chain_length']:.2f}"])
+            writer.writerow(
+                ['Longest Chain', analyser.chain_stats['longest_chain']])
+            writer.writerow(['Most Common Starting Position',
+                            analyser.chain_stats['start_position_mode']])
+            writer.writerow(['Average First Transition Position', f"{
+                            analyser.average_first_transitions:.2f}"])
+
+        print(f"Exported chain statistics to {output_dir}chain_statistics.csv")
+
+        # 3.4 Chain lengths distribution
+        # First collect chain length data
+        chain_lengths = {}
+        for (position, length), count in analyser.chain_stats["chains_by_position_and_length"].items():
+            chain_lengths[length] = chain_lengths.get(length, 0) + count
+
+        with open(f"{output_dir}chain_lengths.csv", 'w', newline='', encoding='utf-8') as f:
+            writer = csv.writer(f)
+            writer.writerow(['Chain Length', 'Count', 'Percentage'])
+
+            total_chains = analyser.chain_stats['total_chains']
+            for length in sorted(chain_lengths.keys()):
+                count = chain_lengths[length]
+                percentage = (count / total_chains) * 100
+                writer.writerow([length, count, f"{percentage:.2f}"])
+
+        print(f"Exported chain lengths to {output_dir}chain_lengths.csv")
+
+    return output_dir
+
+
 def main(use_sample: bool):
 
     sample_paths = [
         ["Piłka_nożna", "Sport", "Rekreacja"],
         ["Uniwersytet_Jagielloński", "Uczelnie_w_Polsce", "Edukacja"],
+        [None, None, "Film"]
     ]
     analyser = WikiAnalyser()
     paths = load_csv()
@@ -372,6 +497,8 @@ def main(use_sample: bool):
     analyser.analyze_domain_transitions(mapped_paths)
     analyser.analyze_same_domain_chains(mapped_paths)
     analyser.display_analysis_results()
+    export_dir = export_analysis_to_csv(analyser)
+    print(f"\nAll CSV files have been exported to {export_dir}")
 
 
 if __name__ == "__main__":
