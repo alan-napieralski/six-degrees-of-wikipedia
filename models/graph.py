@@ -1,5 +1,5 @@
 """
-A Graph structure that has a python dictionary as a centre variable which represents the network, where:
+A Graph structure that extends python's dictionary data structure, where:
 - key or node: string representation of the title of article
 - edge: another dictionary with id and edges
     - id: None or int
@@ -7,7 +7,15 @@ A Graph structure that has a python dictionary as a centre variable which repres
 """
 
 
-class Graph(dict):
+from typing import Dict, List, Optional, TypedDict
+
+
+class NodeData(TypedDict):
+    id: Optional[int]
+    edges: List[str]
+
+
+class Graph(Dict[str, NodeData]):
     def __init__(self):
         super().__init__()
 
@@ -21,27 +29,22 @@ class Graph(dict):
         if pl_from not in self or edge not in self:
             print("Both nodes must exist to create an edge.")
             return
-
         self[pl_from].setdefault("edges", []).append(edge)
 
     def remove_node(self, node_name: str):
-        # Remove a node and all edges connected to it
         if node_name in self:
-            # Remove all edges to the node
             for node in self:
                 self.remove_edge(node, node_name)
-            # Remove the node itself
             del self[node_name]
         else:
             print(f"Node {node_name} does not exist.")
 
     def remove_edge(self, pl_from: str, pl_to: str):
-        # Remove a specific edge
-        gh = self[pl_from]["edges"]
-        if gh is None:
+        if pl_from not in self:
             print(f"Node {pl_from} does not exist.")
             return
 
+        gh = self[pl_from]["edges"]
         self[pl_from]["edges"] = [
-            edge for edge in gh if edge[0] != pl_to
+            edge for edge in gh if edge != pl_to
         ]

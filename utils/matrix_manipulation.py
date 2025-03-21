@@ -12,7 +12,7 @@ Matrix = list[list[int]]
 folder_path = ('output_data/')
 
 if not os.path.exists(folder_path):
-    print(f"Creating folder: {folder_path}")  # Debugging print
+    print(f"Creating folder: {folder_path}")
     os.makedirs(folder_path)
 else:
     print(f"Folder already exists: {folder_path}")
@@ -27,13 +27,13 @@ def graph_to_adjacency_matrix(graph: dict) -> Tuple[list, Matrix]:
 
     matrix = [[0] * size for _ in range(size)]
 
-    for node, edges_dict in graph.items():
+    for node, edges in graph.items():
         x_idx = node_index.get(node)
 
         if x_idx is None:
             continue
 
-        for edge in edges_dict['edges']:
+        for edge in edges['edges']:
             y_idx = node_index.get(edge)
             if y_idx is not None:
                 matrix[x_idx][y_idx] = 1
@@ -95,15 +95,18 @@ def fetch_all_matrixes() -> Union[list[Tuple], None]:
 
 
 def serialise_graph(key_list: list, matrix: Matrix):
-    num_files = len([f for f in os.listdir(folder_path)
-                    if os.path.isfile(os.path.join(folder_path, f))])
+    num_files = 0
+    for filename in os.listdir(folder_path):
+        full_path = os.path.join(folder_path, filename)
+        if os.path.isfile(full_path):
+            num_files += 1
 
     file_path = os.path.join(folder_path, f"graph_data_{num_files}.pkl")
     print(f"Saving graph to: {file_path}")
     try:
         with open(file_path, 'wb') as f:
             pickle.dump((key_list, matrix), f)
-        print("Graph serialized successfully!")  # Debug print
+        print("Graph serialized successfully!")
     except Exception as e:
         print(f"Error writing file: {e}")
 
@@ -126,37 +129,40 @@ def connect_matrixes() -> Tuple[Union[list, None], Union[Matrix, None]]:
         return None, None
 
     for tpl in matrix_tuples:
-        # constructing key list
         key_list, matrix = tpl
 
+        # track new nodes and their positions in the unified list
         new_entries = {key: len(unified_key_list) + index
                        for index, key in enumerate(key_list) if key not in node_index}
         node_index.update(new_entries)
         unified_key_list.extend(new_entries.keys())
 
-        # create a mapping from keylist to matrix from each matrix
+        # transform matrix connections into an adjacency map
         if len(new_entries) > 0:
             for index, row in enumerate(matrix):
+                # find the first connection in this row
                 key_index = next(
                     (idx for idx, value in enumerate(row) if value == 1), None)
-
                 if key_index is not None:
                     val_from = key_list[index]
                     val_to = key_list[key_index]
-
                     mapped_nodes.setdefault(val_from, []).append(val_to)
 
-    # constructing the full matrix
+    # Construct an empty adjacency matrix from all matrices
     new_matrix = [[0] * len(unified_key_list)
                   for _ in range(len(unified_key_list))]
-    for row_idx, row in enumerate(new_matrix):
-        from_title = unified_key_list[row_idx]
-        for el_idx, _ in enumerate(row):
-            to_title = unified_key_list[el_idx]
-            node_list = mapped_nodes.get(from_title)
-            if node_list is not None and to_title in node_list:
-                new_matrix[row_idx][el_idx] = 1
+
+    # populate using the adjacency map
+    for source_idx, matrix_row in enumerate(new_matrix):
+        source_node = unified_key_list[source_idx]
+
+        for target_idx, _ in enumerate(matrix_row):
+            target_node = unified_key_list[target_idx]
+            connected_targets = mapped_nodes.get(source_node)
+
+            # if the source connects to this target, mark it in the matrix with a 1
+            if connected_targets is not None and target_node in connected_targets:
+                new_matrix[source_idx][target_idx] = 1
 
     print_matrix(new_matrix)
-
     return unified_key_list, new_matrix

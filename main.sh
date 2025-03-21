@@ -1,10 +1,8 @@
 #!/bin/bash
 
-# Configuration - adjust these parameters
-ITERATIONS=1000
+ITERATIONS=10000
 PROGRAM_PATH="main.py"
 
-# Loop to execute the program multiple times
 for i in $(seq 1 $ITERATIONS); do
     echo "=========================="
     echo "Iteration $i of $ITERATIONS"

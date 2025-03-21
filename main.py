@@ -1,29 +1,22 @@
-from testing.multi_search import run_test
-from utils.matrix_manipulation import connect_matrixes
-from utils.distance_analysis import main
+from utils.get_fastest_route import get_fastest_route
+import wikipedia
+
+MAX_DEPTH = 8
+MAX_MINUTES = 3
 
 
-def main_algorithm():
-    num_of_successful_runs = 20
-    count = 0
-
-    while (count < num_of_successful_runs):
-        print('')
-        print(f'Run {count}')
-        print('')
-        print('')
-        if run_test():
-            count += 1
-            connect_matrixes()
-
-
-def category_classification():
-    run_test()
-
-
-def distance_analysis():
-    main()
+def get_random_article():
+    try:
+        random_title = wikipedia.random()
+        return random_title
+    except Exception as e:
+        print(f"Error fetching the random article: {e}")
+        return None
 
 
 if __name__ == "__main__":
-    run_test()
+    start_article = get_random_article()
+    end_article = get_random_article()
+
+    if start_article is not None and end_article is not None:
+        get_fastest_route(start_article, end_article, MAX_DEPTH, MAX_MINUTES)
