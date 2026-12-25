@@ -3,6 +3,9 @@
 ITERATIONS=10000
 PROGRAM_PATH="main.py"
 
+# Run from the repository root, wherever this script is called from
+cd "$(dirname "$0")/.." || exit 1
+
 for i in $(seq 1 $ITERATIONS); do
     echo "=========================="
     echo "Iteration $i of $ITERATIONS"

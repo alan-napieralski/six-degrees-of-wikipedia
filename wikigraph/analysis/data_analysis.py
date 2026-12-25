@@ -5,9 +5,9 @@ from collections import Counter
 
 from typing import Tuple, Optional, Dict, List
 
-from utils.category_classification import classify_article
-from models.pl_wiki_categories import category_to_domain
-from utils.generate_case_variations import generate_case_combinations
+from wikigraph.analysis.category_classification import classify_article
+from wikigraph.models.pl_wiki_categories import category_to_domain
+from wikigraph.search.generate_case_variations import generate_case_combinations
 
 db_path = "./db_data/plwiki.sqlite"
 csv_path = "./output_data/all_paths.csv"

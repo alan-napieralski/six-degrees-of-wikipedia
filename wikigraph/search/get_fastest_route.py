@@ -5,9 +5,9 @@ import sys
 import wikipedia
 import time
 
-from models.graph import Graph
-from models.queue import Queue
-from utils.generate_case_variations import generate_case_combinations
+from wikigraph.models.graph import Graph
+from wikigraph.models.queue import Queue
+from wikigraph.search.generate_case_variations import generate_case_combinations
 
 from pymongo import MongoClient
 import pymongo.errors

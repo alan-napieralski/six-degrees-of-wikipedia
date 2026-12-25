@@ -1,4 +1,4 @@
-from utils.get_fastest_route import get_fastest_route
+from wikigraph.search.get_fastest_route import get_fastest_route
 import wikipedia
 
 MAX_DEPTH = 8

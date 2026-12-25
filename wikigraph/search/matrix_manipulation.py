@@ -5,7 +5,7 @@ import os
 import pickle
 
 from typing import List, Tuple, Union
-from models.graph import Graph
+from wikigraph.models.graph import Graph
 
 Matrix = list[list[int]]
 
